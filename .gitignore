@@ -1,0 +1,13 @@
+# Personal local SQLite database & user secrets (never push to GitHub)
+data/
+*.db
+*.db-*
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# macOS / editor / env artifacts
+.DS_Store
+.env
+.env.*
