@@ -377,12 +377,17 @@ def delete_word(word_id: int, db_path: Optional[Path] = None) -> bool:
 def record_quiz_session(
     mode: str,
     results: List[Dict[str, Any]],
+    level: str = "B1-B2",
     db_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
     total = len(results)
     correct = sum(1 for r in results if r.get("correct"))
+    accuracy = round((correct / total) * 100) if total else 0
     now_dt = datetime.now(timezone.utc).replace(microsecond=0)
     now = now_dt.isoformat()
+    norm_level = level if level in ("B1-B2", "B2-C1") else "B1-B2"
+    leveled_up = False
+    next_level = norm_level
 
     with get_connection(db_path) as conn:
         cur = conn.execute(
@@ -421,13 +426,26 @@ def record_quiz_session(
                 (mastery, reviewed, times_ok, next_review, now, int(word_id)),
             )
 
+        if norm_level == "B1-B2" and accuracy >= 70 and total >= 3:
+            leveled_up = True
+            next_level = "B2-C1"
+            conn.execute(
+                "INSERT OR REPLACE INTO settings (key, value) VALUES ('quiz_level', 'B2-C1')"
+            )
+            conn.execute(
+                "INSERT OR REPLACE INTO settings (key, value) VALUES ('b2c1_unlocked', '1')"
+            )
+
         conn.commit()
     return {
         "session_id": session_id,
         "mode": mode,
+        "level": norm_level,
         "total_questions": total,
         "correct_answers": correct,
-        "accuracy": round((correct / total) * 100) if total else 0,
+        "accuracy": accuracy,
+        "leveled_up": leveled_up,
+        "next_level": next_level,
     }
 
 
@@ -529,6 +547,8 @@ def get_settings(include_secret: bool = False, db_path: Optional[Path] = None) -
         "gemini_api_key_masked": masked,
         "tts_speed": float(raw.get("tts_speed", "0.95") or 0.95),
         "tts_voice": raw.get("tts_voice", ""),
+        "quiz_level": raw.get("quiz_level", "B1-B2") if raw.get("quiz_level") in ("B1-B2", "B2-C1") else "B1-B2",
+        "b2c1_unlocked": raw.get("b2c1_unlocked", "0") == "1",
     }
     if include_secret:
         result["gemini_api_key"] = api_key
@@ -558,6 +578,11 @@ def set_settings(payload: Dict[str, Any], db_path: Optional[Path] = None) -> Dic
             conn.execute(
                 "INSERT OR REPLACE INTO settings (key, value) VALUES ('tts_voice', ?)",
                 (str(payload["tts_voice"] or ""),),
+            )
+        if "quiz_level" in payload and payload["quiz_level"] in ("B1-B2", "B2-C1"):
+            conn.execute(
+                "INSERT OR REPLACE INTO settings (key, value) VALUES ('quiz_level', ?)",
+                (str(payload["quiz_level"]),),
             )
         conn.commit()
     return get_settings(include_secret=False, db_path=db_path)

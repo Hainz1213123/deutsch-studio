@@ -170,19 +170,22 @@ class DeutschHandler(BaseHTTPRequestHandler):
                 return
 
             if path == "/api/quiz/generate":
-                mode = str(body.get("mode", "meaning")).strip() or "meaning"
+                mode = str(body.get("mode", "dialogue")).strip() or "dialogue"
                 count = int(body.get("count", 8) or 8)
+                settings = db.get_settings(include_secret=True)
+                level = str(body.get("level") or settings.get("quiz_level") or "B1-B2").strip()
                 words = db.list_words()
-                quiz = services.generate_quiz(words, mode=mode, count=count)
+                quiz = services.generate_quiz(words, mode=mode, count=count, level=level, settings=settings)
                 self._send_json(HTTPStatus.OK, quiz)
                 return
 
             if path == "/api/quiz/submit":
-                mode = str(body.get("mode", "meaning")).strip() or "meaning"
+                mode = str(body.get("mode", "dialogue")).strip() or "dialogue"
+                level = str(body.get("level") or db.get_settings().get("quiz_level") or "B1-B2").strip()
                 results = body.get("results", [])
                 if not isinstance(results, list):
                     raise ValueError("Danh sách kết quả quiz không hợp lệ.")
-                summary = db.record_quiz_session(mode, results)
+                summary = db.record_quiz_session(mode, results, level=level)
                 self._send_json(HTTPStatus.OK, {"summary": summary, "stats": db.get_stats()})
                 return
 

@@ -312,25 +312,25 @@
       <section class="view" id="view-quiz">
         <div class="quiz-setup-card" id="quizSetupCard">
           <h1>Luyện tập cùng Quiz</h1>
-          <p class="muted-text">Chọn chế độ luyện tập phù hợp. Kết quả sẽ tự động cập nhật mức độ thành thạo từng từ.</p>
+          <p class="muted-text">Câu hỏi xoay quanh hội thoại đời thường của người Đức, không hiện gợi ý hay đáp án trước khi trả lời.</p>
+
+          <div class="quiz-level-row">
+            <span class="quiz-level-heading">Độ khó:</span>
+            <div class="segmented-control quiz-level-control" role="radiogroup" aria-label="Chọn độ khó quiz">
+              <button type="button" class="seg-btn quiz-level-btn active" data-quiz-level="B1-B2">B1-B2 · Hội thoại thực tế</button>
+              <button type="button" class="seg-btn quiz-level-btn" data-quiz-level="B2-C1">B2-C1 · Tự nhiên nâng cao</button>
+            </div>
+            <p class="muted-text quiz-level-note" id="quizLevelNote">Đạt từ 70% ở B1-B2 sẽ tự động nâng cấp lên B2-C1.</p>
+          </div>
 
           <div class="quiz-modes-grid" role="radiogroup" aria-label="Chọn chế độ quiz">
-            <button type="button" class="quiz-mode-card active" data-mode="meaning">
+            <button type="button" class="quiz-mode-card active" data-mode="dialogue">
               <div class="qm-icon">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 1.98-3A2.5 2.5 0 0 1 9.5 2Z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-1.98-3A2.5 2.5 0 0 0 14.5 2Z"/></svg>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
               </div>
               <div class="qm-body">
-                <div class="qm-title">Trắc nghiệm nghĩa</div>
-                <div class="qm-desc">Nhìn từ tiếng Đức, chọn nghĩa tiếng Việt đúng</div>
-              </div>
-            </button>
-            <button type="button" class="quiz-mode-card" data-mode="article">
-              <div class="qm-icon">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></svg>
-              </div>
-              <div class="qm-body">
-                <div class="qm-title">Chọn der / die / das</div>
-                <div class="qm-desc">Luyện phản xạ giống danh từ chuẩn xác</div>
+                <div class="qm-title">Hoàn thành hội thoại</div>
+                <div class="qm-desc">Đọc lời đối thoại thường ngày của người Đức và chọn hoặc gõ từ khớp ngữ cảnh</div>
               </div>
             </button>
             <button type="button" class="quiz-mode-card" data-mode="listening">
@@ -338,17 +338,26 @@
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
               </div>
               <div class="qm-body">
-                <div class="qm-title">Nghe và gõ từ</div>
-                <div class="qm-desc">Nghe phát âm tiếng Đức và gõ lại chính xác</div>
+                <div class="qm-title">Nghe hội thoại và gõ từ</div>
+                <div class="qm-desc">Chỉ nghe audio không hiện chữ hay gợi ý, tự gõ lại từ đúng chính tả</div>
               </div>
             </button>
-            <button type="button" class="quiz-mode-card" data-mode="fill">
+            <button type="button" class="quiz-mode-card" data-mode="article">
               <div class="qm-icon">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></svg>
               </div>
               <div class="qm-body">
-                <div class="qm-title">Điền vào chỗ trống</div>
-                <div class="qm-desc">Hoàn thành câu ví dụ theo ngữ cảnh</div>
+                <div class="qm-title">Chia mạo từ theo cách câu</div>
+                <div class="qm-desc">Chọn đúng der/die/das/den/dem/einem theo ngữ pháp câu thực tế</div>
+              </div>
+            </button>
+            <button type="button" class="quiz-mode-card" data-mode="meaning">
+              <div class="qm-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 1.98-3A2.5 2.5 0 0 1 9.5 2Z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-1.98-3A2.5 2.5 0 0 0 14.5 2Z"/></svg>
+              </div>
+              <div class="qm-body">
+                <div class="qm-title">Nghĩa theo ngữ cảnh thoại</div>
+                <div class="qm-desc">Đọc câu thoại thật của người bản xứ và suy luận nghĩa tiếng Việt</div>
               </div>
             </button>
             <button type="button" class="quiz-mode-card" data-mode="flashcard">
@@ -357,7 +366,7 @@
               </div>
               <div class="qm-body">
                 <div class="qm-title">Flashcard lật thẻ</div>
-                <div class="qm-desc">Tự nhớ lại nghĩa và mẹo trước khi lật mặt sau</div>
+                <div class="qm-desc">Tự nhớ lại nghĩa và ngữ cảnh trước khi lật mặt sau</div>
               </div>
             </button>
           </div>
@@ -376,7 +385,10 @@
 
         <div class="quiz-runner-card hidden" id="quizRunnerCard">
           <div class="quiz-progress-head">
-            <span id="quizProgressText">Câu 1 / 8</span>
+            <div class="quiz-head-left">
+              <span id="quizProgressText">Câu 1 / 8</span>
+              <span class="quiz-level-text" id="quizLevelText">Trình độ: B1-B2</span>
+            </div>
             <div class="quiz-head-right">
               <span class="quiz-live-score" id="quizLiveScore">Đúng: 0</span>
               <button type="button" class="text-link-btn" id="quitQuizBtn">Thoát</button>
@@ -399,6 +411,7 @@
         <div class="quiz-summary-card hidden" id="quizSummaryCard">
           <h2>Hoàn thành bài Quiz</h2>
           <div class="summary-score-ring" id="quizSummaryScore">0/0</div>
+          <div class="level-up-banner hidden" id="quizLevelUpBanner"></div>
           <p id="quizSummaryMessage" class="muted-text"></p>
           <div class="summary-actions">
             <button type="button" class="btn btn-primary" id="quizRetryBtn">Làm lại chế độ này</button>

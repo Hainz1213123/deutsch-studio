@@ -4,11 +4,18 @@ const state = {
   words: [],
   stories: [],
   stats: {},
-  settings: { tts_speed: 0.95, tts_voice: "", has_gemini_key: false },
+  settings: {
+    tts_speed: 0.95,
+    tts_voice: "",
+    has_gemini_key: false,
+    quiz_level: "B1-B2",
+    b2c1_unlocked: false,
+  },
   currentLookup: null,
   activeFilter: "all",
   quiz: {
-    mode: "meaning",
+    mode: "dialogue",
+    level: "B1-B2",
     questions: [],
     index: 0,
     results: [],
@@ -683,8 +690,55 @@ function openEditWordModal(w) {
 
 /* ==================== VIEW 3: QUIZ ==================== */
 
+function syncQuizLevelUI(level, unlocked) {
+  const activeLevel = level === "B2-C1" ? "B2-C1" : "B1-B2";
+  state.quiz.level = activeLevel;
+  document.querySelectorAll(".quiz-level-btn").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.quizLevel === activeLevel);
+  });
+  const levelText = document.getElementById("quizLevelText");
+  if (levelText) {
+    levelText.textContent = `Trình độ: ${activeLevel}`;
+  }
+  const note = document.getElementById("quizLevelNote");
+  if (note) {
+    if (unlocked || activeLevel === "B2-C1") {
+      note.textContent =
+        activeLevel === "B2-C1"
+          ? "Đang bật B2-C1: hội thoại tự nhiên hơn, tốc độ nghe nhanh hơn và yêu cầu nhớ giống danh từ."
+          : "Đã mở khóa B2-C1. Bạn có thể chuyển qua lại giữa B1-B2 và B2-C1 bất kỳ lúc nào.";
+    } else {
+      note.textContent = "Đạt từ 70% ở B1-B2 sẽ tự động nâng cấp lên B2-C1.";
+    }
+  }
+}
+
+function formatDialogueHtml(text, highlightWord = "") {
+  const escaped = escapeHtml(text || "");
+  if (/_{4,}/.test(escaped)) {
+    return escaped.replace(/_{4,}/g, '<span class="dialogue-blank">______</span>');
+  }
+  if (highlightWord) {
+    const cleanTarget = String(highlightWord).trim();
+    if (cleanTarget) {
+      const escapedTarget = escapeHtml(cleanTarget).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const re = new RegExp(`(${escapedTarget}[a-zäöüß]*)`, "i");
+      return escaped.replace(re, '<mark class="dialogue-highlight">$1</mark>');
+    }
+  }
+  return escaped;
+}
+
+function normalizeQuizInput(val) {
+  return String(val || "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+}
+
 async function startQuiz() {
   const mode = state.quiz.mode;
+  const level = state.quiz.level || "B1-B2";
   const count = Number(document.getElementById("quizCountSelect").value || 8);
   const setupMsg = document.getElementById("quizSetupMsg");
   setupMsg.classList.add("hidden");
@@ -692,7 +746,7 @@ async function startQuiz() {
   try {
     const data = await api("/api/quiz/generate", {
       method: "POST",
-      body: JSON.stringify({ mode, count }),
+      body: JSON.stringify({ mode, count, level }),
     });
     if (data.message) {
       setupMsg.textContent = data.message;
@@ -701,6 +755,7 @@ async function startQuiz() {
     if (!data.questions || !data.questions.length) {
       return;
     }
+    state.quiz.level = data.level || level;
     state.quiz.questions = data.questions;
     state.quiz.index = 0;
     state.quiz.results = [];
@@ -723,9 +778,11 @@ function renderQuizQuestion() {
   state.quiz.answered = false;
   state.quiz.flipped = false;
 
+  const qLevel = q.level || state.quiz.level || "B1-B2";
   const correctSoFar = state.quiz.results.filter((r) => r.correct).length;
   document.getElementById("quizLiveScore").textContent = `Đúng: ${correctSoFar}`;
   document.getElementById("quizProgressText").textContent = `Câu ${idx + 1} / ${qList.length}`;
+  document.getElementById("quizLevelText").textContent = `Trình độ: ${qLevel}`;
   document.getElementById("quizProgressFill").style.width = `${((idx + 1) / qList.length) * 100}%`;
   document.getElementById("quizFeedbackBox").classList.add("hidden");
   document.getElementById("quizNextBtn").classList.add("hidden");
@@ -734,7 +791,7 @@ function renderQuizQuestion() {
   shortcutHint.textContent =
     q.type === "flashcard"
       ? "Phím tắt: Space lật thẻ"
-      : q.type === "listening"
+      : q.type === "listening" || (q.type === "dialogue" && q.require_typing)
       ? "Phím tắt: Enter kiểm tra / tiếp tục"
       : "Phím tắt: 1-4 chọn · Enter tiếp tục";
 
@@ -743,13 +800,15 @@ function renderQuizQuestion() {
   if (q.type === "flashcard") {
     body.innerHTML = `
       <div class="flashcard-box" id="flashcardBox">
-        <span class="muted-text">Nhấn vào thẻ (hoặc Space) để lật xem đáp án</span>
+        <span class="muted-text">Tự nhớ lại nghĩa và ngữ cảnh trước khi nhấn thẻ (hoặc Space)</span>
         <div class="quiz-question-title">${renderStyledWordHtml(q.word, q.article)}</div>
-        <div class="ipa-text">${escapeHtml(q.ipa || "")}</div>
         <button type="button" class="btn btn-audio" id="fcSpeakBtn" style="margin-top:12px;">${ICONS.speaker}<span>Nghe phát âm</span></button>
         <div id="flashcardBack" class="hidden" style="margin-top:18px; border-top:1px solid var(--border); padding-top:16px; width:100%;">
           <div style="font-size:1.25rem; font-weight:700; color:var(--das);">${escapeHtml(q.meaning_vi)}</div>
-          <div class="muted-text" style="margin-top:6px;">Mẹo nhớ: ${escapeHtml(q.mnemonic || "Chưa có mẹo")}</div>
+          ${q.ipa ? `<div class="ipa-text" style="margin-top:4px;">${escapeHtml(q.ipa)}</div>` : ""}
+          ${q.context_de ? `<div style="margin-top:10px; font-weight:600;">${escapeHtml(q.context_de)}</div>` : ""}
+          ${q.context_vi ? `<div class="muted-text" style="margin-top:4px;">${escapeHtml(q.context_vi)}</div>` : ""}
+          <div class="muted-text" style="margin-top:8px;">Mẹo nhớ: ${escapeHtml(q.mnemonic || "Chưa có mẹo")}</div>
         </div>
       </div>
       <div class="summary-actions hidden" id="fcJudgeRow" style="margin-top:16px;">
@@ -772,17 +831,28 @@ function renderQuizQuestion() {
   }
 
   if (q.type === "listening") {
+    const speed = q.speed || 0.95;
+    const placeholder = q.require_article
+      ? "Gõ der/die/das + danh từ (hoặc từ nếu không phải danh từ)..."
+      : "Gõ lại từ tiếng Đức bạn nghe được...";
     body.innerHTML = `
       <p class="muted-text">${escapeHtml(q.prompt)}</p>
-      <div class="btn-row" style="margin:12px 0;">
-        <button type="button" class="btn btn-audio" id="qlPlayBtn">${ICONS.speaker}<span>Nghe từ (1.0x)</span></button>
-        <button type="button" class="btn btn-secondary" id="qlSlowBtn">${ICONS.slow}<span>Nghe chậm (0.65x)</span></button>
+      <div class="listening-audio-stage">
+        <div class="btn-row">
+          <button type="button" class="btn btn-audio" id="qlPlayDialogueBtn">${ICONS.speaker}<span>Nghe hội thoại (${speed}x)</span></button>
+          <button type="button" class="btn btn-secondary" id="qlSlowDialogueBtn">${ICONS.slow}<span>Nghe chậm (0.65x)</span></button>
+          <button type="button" class="btn btn-secondary" id="qlPlayWordBtn">${ICONS.speaker}<span>Nghe riêng từ cần gõ</span></button>
+        </div>
+        <p class="listening-audio-note">${
+          q.require_article
+            ? "Cấp độ B2-C1: Tự nhớ đúng mạo từ đi kèm (der/die/das) cho danh từ."
+            : "Không hiện chữ hay gợi ý nghĩa trước khi kiểm tra."
+        }</p>
       </div>
-      <p class="muted-text">Gợi ý nghĩa: <strong>${escapeHtml(q.meaning_vi)}</strong></p>
       <form id="qlForm" style="margin-top:12px;">
         <div class="inline-input-row">
-          <input type="text" id="qlInput" placeholder="Gõ lại từ tiếng Đức..." autocomplete="off" />
-          <button type="submit" class="btn btn-primary">Kiểm tra</button>
+          <input type="text" id="qlInput" placeholder="${placeholder}" autocomplete="off" />
+          <button type="submit" class="btn btn-primary" id="qlSubmitBtn">Kiểm tra</button>
         </div>
       </form>
       <div class="umlaut-bar" style="margin-top:10px;">
@@ -791,39 +861,141 @@ function renderQuizQuestion() {
         <button type="button" class="umlaut-btn" data-target="qlInput" data-char="ö">ö</button>
         <button type="button" class="umlaut-btn" data-target="qlInput" data-char="ü">ü</button>
         <button type="button" class="umlaut-btn" data-target="qlInput" data-char="ß">ß</button>
+        <button type="button" class="umlaut-btn" data-target="qlInput" data-char="Ä">Ä</button>
+        <button type="button" class="umlaut-btn" data-target="qlInput" data-char="Ö">Ö</button>
+        <button type="button" class="umlaut-btn" data-target="qlInput" data-char="Ü">Ü</button>
       </div>
     `;
     bindUmlautButtons(body);
-    document.getElementById("qlPlayBtn").addEventListener("click", () => speakGerman(q.word));
-    document.getElementById("qlSlowBtn").addEventListener("click", () => speakGerman(q.word, 0.65));
-    setTimeout(() => speakGerman(q.word), 200);
+    document.getElementById("qlPlayDialogueBtn").addEventListener("click", () => speakGerman(q.audio_dialogue, speed));
+    document.getElementById("qlSlowDialogueBtn").addEventListener("click", () => speakGerman(q.audio_dialogue, 0.65));
+    document.getElementById("qlPlayWordBtn").addEventListener("click", () =>
+      speakGerman(q.audio_target || q.word, speed)
+    );
+    setTimeout(() => speakGerman(q.audio_dialogue, speed), 180);
     document.getElementById("qlInput").focus();
 
     document.getElementById("qlForm").addEventListener("submit", (e) => {
       e.preventDefault();
       if (state.quiz.answered) return;
-      const typed = document.getElementById("qlInput").value.trim().toLowerCase().replace(/^(der|die|das)\s+/i, "");
-      const ok = typed === q.answer.toLowerCase();
-      recordQuizAnswer(q, ok, typed);
+      const raw = normalizeQuizInput(document.getElementById("qlInput").value);
+      const expected = normalizeQuizInput(q.answer);
+      const ok = q.require_article
+        ? raw === expected
+        : raw.replace(/^(der|die|das)\s+/i, "") === expected.replace(/^(der|die|das)\s+/i, "");
+      recordQuizAnswer(q, ok, raw);
     });
     return;
   }
 
-  // Multiple-choice modes: meaning, article, fill
-  const headline =
-    q.type === "fill"
-      ? `<div style="font-size:1.25rem; font-family:var(--font-display); font-weight:600; margin:10px 0;">${escapeHtml(q.sentence_blank)}</div>
-         <div class="muted-text">Gợi ý dịch: ${escapeHtml(q.sentence_vi)}</div>`
-      : `<div class="quiz-question-title">${escapeHtml(q.display_word || q.word)}</div>
-         <div class="btn-row">
-           <span class="ipa-text">${escapeHtml(q.ipa || "")}</span>
-           <button type="button" class="mini-audio-btn" id="qMcSpeakBtn">${ICONS.speaker}<span>Nghe</span></button>
-           ${q.type === "article" ? `<span class="muted-text">(${escapeHtml(q.meaning_vi)})</span>` : ""}
-         </div>`;
+  if (q.type === "dialogue") {
+    const typingHtml = q.require_typing
+      ? `
+        <form id="qdForm" style="margin-top:12px;">
+          <div class="inline-input-row">
+            <input type="text" id="qdInput" placeholder="Gõ chính xác từ còn thiếu trong lời thoại..." autocomplete="off" />
+            <button type="submit" class="btn btn-primary" id="qdSubmitBtn">Kiểm tra</button>
+          </div>
+        </form>
+        <div class="umlaut-bar" style="margin-top:10px;">
+          <span class="helper-label">Ký tự Đức:</span>
+          <button type="button" class="umlaut-btn" data-target="qdInput" data-char="ä">ä</button>
+          <button type="button" class="umlaut-btn" data-target="qdInput" data-char="ö">ö</button>
+          <button type="button" class="umlaut-btn" data-target="qdInput" data-char="ü">ü</button>
+          <button type="button" class="umlaut-btn" data-target="qdInput" data-char="ß">ß</button>
+          <button type="button" class="umlaut-btn" data-target="qdInput" data-char="Ä">Ä</button>
+          <button type="button" class="umlaut-btn" data-target="qdInput" data-char="Ö">Ö</button>
+          <button type="button" class="umlaut-btn" data-target="qdInput" data-char="Ü">Ü</button>
+        </div>`
+      : `
+        <div class="quiz-options-grid">
+          ${(q.options || [])
+            .map(
+              (opt, i) => `
+              <button type="button" class="quiz-option-btn" data-opt-idx="${i}">
+                <span class="quiz-opt-key">${i + 1}.</span>
+                <span>${escapeHtml(opt)}</span>
+              </button>`
+            )
+            .join("")}
+        </div>`;
+
+    body.innerHTML = `
+      <p class="muted-text">${escapeHtml(q.prompt)}</p>
+      <div class="dialogue-card">
+        <div class="dialogue-turn">
+          <span class="dialogue-speaker">A:</span>
+          <span class="dialogue-line">${escapeHtml(q.speaker_a)}</span>
+        </div>
+        <div class="dialogue-turn">
+          <span class="dialogue-speaker">B:</span>
+          <span class="dialogue-line">${formatDialogueHtml(q.speaker_b_blank)}</span>
+        </div>
+      </div>
+      ${typingHtml}
+    `;
+
+    if (q.require_typing) {
+      bindUmlautButtons(body);
+      document.getElementById("qdInput").focus();
+      document.getElementById("qdForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (state.quiz.answered) return;
+        const typed = normalizeQuizInput(document.getElementById("qdInput").value);
+        const ok = typed === normalizeQuizInput(q.answer);
+        recordQuizAnswer(q, ok, typed);
+      });
+    } else {
+      body.querySelectorAll(".quiz-option-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (state.quiz.answered) return;
+          const chosen = q.options[Number(btn.dataset.optIdx)];
+          const ok = chosen === q.answer;
+          body.querySelectorAll(".quiz-option-btn").forEach((b, i) => {
+            b.disabled = true;
+            if (q.options[i] === q.answer) b.classList.add("correct");
+            else if (b === btn && !ok) b.classList.add("wrong");
+          });
+          recordQuizAnswer(q, ok, chosen);
+        });
+      });
+    }
+    return;
+  }
+
+  // Multiple-choice modes: article (sentence context) and meaning (dialogue context)
+  let stageHtml = "";
+  if (q.type === "article") {
+    stageHtml = `
+      <div class="dialogue-card">
+        <div class="dialogue-turn">
+          <span class="dialogue-line">${formatDialogueHtml(q.sentence_blank)}</span>
+        </div>
+      </div>`;
+  } else {
+    stageHtml = `
+      <div class="dialogue-card">
+        ${
+          q.speaker_a
+            ? `<div class="dialogue-turn">
+                <span class="dialogue-speaker">A:</span>
+                <span class="dialogue-line">${escapeHtml(q.speaker_a)}</span>
+              </div>`
+            : ""
+        }
+        <div class="dialogue-turn">
+          ${q.speaker_a ? '<span class="dialogue-speaker">B:</span>' : ""}
+          <span class="dialogue-line">${formatDialogueHtml(q.speaker_b_full || q.word, q.word)}</span>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="mini-audio-btn" id="qMcSpeakBtn">${ICONS.speaker}<span>Nghe hội thoại</span></button>
+      </div>`;
+  }
 
   body.innerHTML = `
     <p class="muted-text">${escapeHtml(q.prompt)}</p>
-    ${headline}
+    ${stageHtml}
     <div class="quiz-options-grid">
       ${(q.options || [])
         .map(
@@ -838,7 +1010,12 @@ function renderQuizQuestion() {
   `;
 
   const mcSpeak = document.getElementById("qMcSpeakBtn");
-  if (mcSpeak) mcSpeak.addEventListener("click", () => speakGerman(q.word));
+  if (mcSpeak) {
+    mcSpeak.addEventListener("click", () => {
+      const fullLine = `${q.speaker_a || ""} ${q.speaker_b_full || q.word}`.trim();
+      speakGerman(fullLine);
+    });
+  }
 
   body.querySelectorAll(".quiz-option-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -863,6 +1040,14 @@ function recordQuizAnswer(q, correct, userAnswer) {
     user_answer: userAnswer,
   });
 
+  ["qlInput", "qdInput", "qlSubmitBtn", "qdSubmitBtn"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.disabled = true;
+      el.blur();
+    }
+  });
+
   const correctSoFar = state.quiz.results.filter((r) => r.correct).length;
   document.getElementById("quizLiveScore").textContent = `Đúng: ${correctSoFar}`;
 
@@ -871,12 +1056,34 @@ function recordQuizAnswer(q, correct, userAnswer) {
     return;
   }
 
+  const detailLines = [];
+  if (q.speaker_a && q.speaker_b_full) {
+    detailLines.push(`<div><strong>Hội thoại đầy đủ:</strong> A: ${escapeHtml(q.speaker_a)} / B: ${escapeHtml(q.speaker_b_full)}</div>`);
+  } else if (q.dialogue_transcript) {
+    detailLines.push(`<div><strong>Hội thoại đầy đủ:</strong> ${escapeHtml(q.dialogue_transcript)}</div>`);
+  } else if (q.sentence_full) {
+    detailLines.push(`<div><strong>Câu hoàn chỉnh:</strong> ${escapeHtml(q.sentence_full)}</div>`);
+  }
+  if (q.translation_vi) {
+    detailLines.push(`<div><strong>Dịch nghĩa:</strong> ${escapeHtml(q.translation_vi)}</div>`);
+  }
+  if (q.word && q.meaning_vi && q.type !== "meaning") {
+    const fullWord = q.article ? `${q.article} ${q.word}` : q.word;
+    detailLines.push(`<div><strong>Từ mục tiêu:</strong> ${escapeHtml(fullWord)} (${escapeHtml(q.meaning_vi)})</div>`);
+  }
+  if (q.grammar_note) {
+    detailLines.push(`<div><strong>Ngữ pháp:</strong> ${escapeHtml(q.grammar_note)}</div>`);
+  }
+  if (q.mnemonic) {
+    detailLines.push(`<div><strong>Mẹo nhớ:</strong> ${escapeHtml(q.mnemonic)}</div>`);
+  }
+
   const fb = document.getElementById("quizFeedbackBox");
   fb.className = `quiz-feedback ${correct ? "ok" : "bad"}`;
   fb.classList.remove("hidden");
   fb.innerHTML = `
     <div><strong>${correct ? "Chính xác!" : `Chưa đúng. Đáp án đúng là: "${escapeHtml(q.answer)}"`}</strong></div>
-    ${q.mnemonic ? `<div style="margin-top:6px; font-size:0.8125rem;">Mẹo nhớ: ${escapeHtml(q.mnemonic)}</div>` : ""}
+    ${detailLines.length ? `<div class="feedback-detail-list">${detailLines.join("")}</div>` : ""}
   `;
   const nextBtn = document.getElementById("quizNextBtn");
   nextBtn.textContent =
@@ -895,6 +1102,7 @@ async function advanceQuiz() {
       method: "POST",
       body: JSON.stringify({
         mode: state.quiz.mode,
+        level: state.quiz.level,
         results: state.quiz.results,
       }),
     });
@@ -902,8 +1110,20 @@ async function advanceQuiz() {
     document.getElementById("quizRunnerCard").classList.add("hidden");
     document.getElementById("quizSummaryCard").classList.remove("hidden");
     document.getElementById("quizSummaryScore").textContent = `${sum.correct_answers}/${sum.total_questions}`;
+
+    const banner = document.getElementById("quizLevelUpBanner");
+    if (sum.leveled_up) {
+      banner.textContent = `Chúc mừng! Bạn đạt ${sum.accuracy}% ở ${sum.level} và đã mở khóa độ khó ${sum.next_level} cho các lượt Quiz tiếp theo.`;
+      banner.classList.remove("hidden");
+      state.settings.quiz_level = sum.next_level || "B2-C1";
+      state.settings.b2c1_unlocked = true;
+      syncQuizLevelUI(state.settings.quiz_level, true);
+    } else {
+      banner.classList.add("hidden");
+    }
+
     document.getElementById("quizSummaryMessage").textContent =
-      `Độ chính xác ${sum.accuracy}%. Mức độ thành thạo của các từ đã được lưu lại.`;
+      `Trình độ ${sum.level || state.quiz.level}: Độ chính xác ${sum.accuracy}%. Mức độ thành thạo của các từ đã được lưu lại.`;
     await refreshWordsAndStats();
   } catch (err) {
     showToast(err.message);
@@ -1299,6 +1519,7 @@ async function loadSettings() {
     document.getElementById("ttsSpeedRange").value = s.tts_speed || 0.95;
     document.getElementById("ttsSpeedLabel").textContent = `${s.tts_speed || 0.95}x`;
     populateVoiceSelect();
+    syncQuizLevelUI(s.quiz_level || "B1-B2", Boolean(s.b2c1_unlocked));
   } catch (_) {}
 }
 
@@ -1495,6 +1716,19 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   // Quiz bindings
+  document.querySelectorAll(".quiz-level-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const nextLevel = btn.dataset.quizLevel === "B2-C1" ? "B2-C1" : "B1-B2";
+      syncQuizLevelUI(nextLevel, Boolean(state.settings.b2c1_unlocked) || nextLevel === "B2-C1");
+      try {
+        const updated = await api("/api/settings", {
+          method: "POST",
+          body: JSON.stringify({ quiz_level: nextLevel }),
+        });
+        state.settings = updated;
+      } catch (_) {}
+    });
+  });
   document.querySelectorAll(".quiz-mode-card").forEach((card) => {
     card.addEventListener("click", () => {
       document.querySelectorAll(".quiz-mode-card").forEach((c) => c.classList.remove("active"));
