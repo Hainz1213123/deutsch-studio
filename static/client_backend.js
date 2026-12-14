@@ -149,84 +149,389 @@
     bär: ["con gấu", "der"],
   };
 
-  const TOPIC_FRAMES = {
+  const STORY_CATEGORY_KEYWORDS = {
+    place: [
+      "haus", "bahnhof", "flughafen", "bäckerei", "bibliothek", "apotheke",
+      "wohnung", "buchhandlung", "flohmarkt", "schule", "stadt", "garten",
+      "meer", "wald", "berg", "zimmer", "platz", "café", "markt", "straße",
+      "kirche", "museum", "hotel", "restaurant", "heimat", "land", "welt",
+    ],
+    food: [
+      "frühstück", "brötchen", "kaffee", "erdbeere", "schokolade", "lebensmittel",
+      "brot", "wasser", "apfel", "kuchen", "tee", "milch", "suppe", "essen",
+      "gemüse", "obst", "käse", "bier", "wein", "saft",
+    ],
+    nature_animal: [
+      "schmetterling", "schildkröte", "eichhörnchen", "schnecke", "löwe", "hund",
+      "katze", "vogel", "fisch", "pferd", "bär", "tier", "sonnenuntergang",
+      "sonnenschein", "wetter", "baum", "blume", "sonne", "mond", "stern",
+      "regen", "wind", "himmel", "feuer", "biene",
+    ],
+    object: [
+      "handschuh", "regenschirm", "schlüssel", "fahrrad", "wörterbuch", "kühlschrank",
+      "staubsauger", "glühbirne", "spielzeug", "zeitung", "flugzeug", "u-bahn",
+      "auto", "buch", "tisch", "stuhl", "schuh", "schirm", "zeug", "uhr",
+      "fenster", "tür", "handy", "foto", "geschenk",
+    ],
+    person: [
+      "mädchen", "nachbar", "freund", "arzt", "ärztin", "kind", "mutter",
+      "vater", "mensch", "lehrer", "bruder", "schwester", "junge", "frau", "mann",
+    ],
+    time_event: [
+      "wochenende", "geburtstag", "feierabend", "verabredung", "tag", "jahr",
+      "morgen", "abend", "nacht", "urlaub", "abenteuer", "reise", "fahrt",
+    ],
+    feeling_abstract: [
+      "gemütlichkeit", "fernweh", "traum", "hoffnung", "geduld", "freundschaft",
+      "überraschung", "erinnerung", "gesundheit", "entscheidung", "verantwortung",
+      "erfahrung", "herausforderung", "gelegenheit", "wissenschaft", "gedächtnis",
+      "wunsch", "angst", "glück", "liebe", "aufgabe", "möglichkeit", "entschuldigung",
+      "musik", "kunst", "sprache", "arbeit", "zeit", "leben", "kraft", "licht", "geld",
+    ],
+  };
+
+  const STORY_ARC_ORDER = {
+    time_event: 0,
+    object: 1,
+    food: 2,
+    action: 3,
+    place: 4,
+    nature_animal: 5,
+    person: 6,
+    adjective: 7,
+    feeling_abstract: 8,
+    adverb: 9,
+    generic_noun: 6,
+  };
+
+  const COHERENT_STORY_PLOTS = {
     alltag: {
-      title_de: "Ein besonderer Tag im Alltag",
-      title_vi: "Một ngày đặc biệt trong đời sống hằng ngày",
-      intro: [
-        "Heute war mein Tag ganz anders als sonst, aber voller kleiner Entdeckungen.",
-        "Hôm nay một ngày của tôi thật khác thường ngày, nhưng đầy ắp những khám phá nho nhỏ.",
-      ],
-      connectors: [
-        ["Am Morgen begann alles ganz ruhig.", "Vào buổi sáng, mọi thứ bắt đầu thật êm đềm."],
-        ["Wenig später merkte ich etwas Interessantes:", "Một lát sau, tôi nhận ra một điều thú vị:"],
-        ["Gegen Mittag dachte ich mir:", "Đến gần trưa, tôi thầm nghĩ:"],
-        ["Am Nachmittag hatte ich noch Zeit.", "Buổi chiều tôi vẫn còn thêm thời gian."],
-        ["Gegen Abend wurde alles noch gemütlicher.", "Về chiều tối, mọi thứ trở nên ấm áp hơn nữa."],
-      ],
-      outro: [
-        "Am Ende des Tages habe ich all diese neuen deutschen Wörter stolz in mein Heft geschrieben.",
-        "Cuối ngày, tôi tự hào ghi lại tất cả những từ tiếng Đức mới này vào sổ tay của mình.",
-      ],
+      title_de: "Ein besonderer Tag in der Stadt",
+      title_vi: "Một ngày đặc biệt trong thành phố",
+      intro: {
+        A1: ["Heute Morgen bin ich früh aufgestanden und wollte einen schönen Tag in der Stadt erleben.", "Sáng nay tôi dậy sớm và muốn tận hưởng một ngày thật đẹp trong thành phố."],
+        A2: ["Heute hatte ich mir vorgenommen, den ganzen Tag ohne Eile in der Stadt zu verbringen.", "Hôm nay tôi tự nhủ sẽ dành cả ngày thong thả dạo chơi trong thành phố."],
+        B1: ["Eigentlich sah heute alles nach einem ganz normalen Tag aus, doch schon am Morgen nahm mein Spaziergang durch die Stadt eine schöne Wendung.", "Ban đầu hôm nay trông có vẻ chỉ là một ngày bình thường, thế nhưng ngay từ buổi sáng chuyến dạo phố của tôi đã rẽ sang một hướng thật thú vị."],
+      },
+      outro: {
+        A1: ["Am Abend ging ich müde, aber sehr glücklich wieder nach Hause.", "Đến tối, tôi trở về nhà tuy hơi mệt nhưng lòng rất vui."],
+        A2: ["Als es dunkel wurde, kehrte ich zufrieden nach Hause zurück und freute mich über diesen gelungenen Tag.", "Khi trời tối dần, tôi hài lòng trở về nhà và thấy thật vui vì một ngày trọn vẹn."],
+        B1: ["Als ich am späten Abend nach Hause kam, merkte ich erst, wie viele kleine Eindrücke diesen Tag so besonders gemacht hatten.", "Khi về đến nhà vào tối muộn, tôi mới nhận ra biết bao khoảnh khắc nhỏ bé đã khiến ngày hôm nay trở nên đặc biệt đến vậy."],
+      },
+      beats: {
+        time_event: [
+          ["Gerade weil {nom} so ruhig begann, wollte ich die freie Zeit richtig genießen.", "Chính vì {vi} bắt đầu thật yên ả, tôi muốn tận hưởng trọn vẹn khoảng thời gian rảnh rỗi này."],
+          ["Schon seit Tagen hatte ich mich auf {akk} gefreut.", "Suốt nhiều ngày qua tôi đã háo hức mong chờ {vi}."],
+        ],
+        object: [
+          ["Bevor ich die Tür schloss, steckte ich schnell {akk} ein, damit ich für alles bereit war.", "Trước khi khép cửa, tôi nhanh tay mang theo {vi} để sẵn sàng cho mọi tình huống."],
+          ["Unterwegs fiel mir ein, dass ich {akk} zum Glück nicht zu Hause vergessen hatte.", "Trên đường đi, tôi chợt nhớ ra may sao mình đã không bỏ quên {vi} ở nhà."],
+        ],
+        food: [
+          ["An einer kleinen Ecke hielt ich kurz an und holte mir {akk_indef} für unterwegs.", "Ở một góc phố nhỏ, tôi dừng lại một chút và mua {vi} để thưởng thức trên đường."],
+          ["Wenig später bekam ich Appetit und bestellte mir {akk_indef} in einem ruhigen Lokal.", "Một lát sau thấy hơi đói, tôi ghé vào một quán yên tĩnh và gọi {vi}."],
+        ],
+        place: [
+          ["Mein Weg führte mich direkt an {dat} vorbei, wo um diese Uhrzeit schon viel los war.", "Con đường dẫn tôi đi ngang qua {vi}, nơi giờ này đã rất nhộn nhịp."],
+          ["Gegen Mittag erreichte ich {akk} und schaute mich dort neugierig um.", "Đến gần trưa, tôi tới {vi} và tò mò ngắm nhìn xung quanh."],
+        ],
+        nature_animal: [
+          ["Nicht weit vom Gehweg entfernt entdeckte ich plötzlich {akk_indef} und blieb kurz stehen, um diesen Moment zu genießen.", "Cách lối đi không xa, tôi bất chợt bắt gặp {vi} nên dừng lại đôi chút để ngắm nhìn khoảnh khắc ấy."],
+          ["Direkt unter den Bäumen zeigte sich {nom_indef}, was der ganzen Straße eine lebendige Stimmung gab.", "Ngay dưới tán cây bỗng xuất hiện {vi}, khiến cả con phố trở nên thật sinh động."],
+        ],
+        person: [
+          ["Kurz darauf traf ich zufällig {akk_indef}, und wir unterhielten uns ein paar Minuten sehr herzlich.", "Ngay sau đó tôi tình cờ gặp {vi}, và hai người đã trò chuyện vài phút thật thân tình."],
+          ["Auf einer Bank saß {nom_indef} und lächelte mir freundlich zu.", "Trên một chiếc ghế dài có {vi} đang ngồi và mỉm cười thân thiện với tôi."],
+        ],
+        feeling_abstract: [
+          ["Als ich mich danach ans Fenster setzte und hinausschaute, spürte ich sofort {akk_indef}.", "Khi ngồi bên khung cửa sổ nhìn ra ngoài, tôi lập tức cảm nhận được {vi}."],
+          ["Dieser ruhige Augenblick weckte in mir {akk_indef}, was mir noch lange im Herzen blieb.", "Khoảnh khắc yên bình ấy đã khơi dậy trong tôi {vi}, thứ cảm xúc còn đọng lại mãi trong lòng."],
+        ],
+        generic_noun: [
+          ["Dabei spielte auch {nom} eine wichtige Rolle und passte perfekt zu meiner Stimmung.", "Trong lúc đó, {vi} cũng đóng một vai trò quan trọng và hợp với tâm trạng của tôi đến lạ."],
+          ["Später erinnerte mich ein kleines Detail wieder an {akk}, und ich musste schmunzeln.", "Lát sau, một chi tiết nhỏ lại gợi cho tôi nhớ đến {vi} khiến tôi mỉm cười."],
+        ],
+        action: [
+          ["Nach einer kurzen Pause wollte ich endlich {word}, damit der Tag richtig sinnvoll bleibt.", "Sau khi nghỉ ngơi một lát, tôi muốn {vi} ngay để một ngày trôi qua thật ý nghĩa."],
+          ["Am Nachmittag konnte ich dann in aller Ruhe {word}, was mir sofort neue Energie gab.", "Đến buổi chiều, tôi mới có thể thong thả {vi}, điều đó lập tức tiếp thêm cho tôi năng lượng mới."],
+        ],
+        adjective: [
+          ["Die ganze Atmosphäre auf dem Platz war zu dieser Zeit erstaunlich {word_lower}.", "Cả bầu không khí trên quảng trường vào lúc ấy thật {vi} đến bất ngờ."],
+          ["Alles fühlte sich für einen Moment wunderbar {word_lower} und entspannt an.", "Mọi thứ trong khoảnh khắc đó bỗng trở nên thật {vi} và thư thái."],
+        ],
+        adverb: [
+          ["Zuerst dachte ich über alles nach – und {word_lower} blieb mir dieser Nachmittag besonders klar im Gedächtnis.", "Ban đầu tôi suy nghĩ về mọi chuyện, và {vi} buổi chiều ấy đọng lại rất rõ trong trí nhớ của tôi."],
+          ["{word_cap} ließ ich mir die gute Laune davon kein bisschen verderben.", "{vi_cap}, tôi chẳng để điều đó làm mất đi tâm trạng vui vẻ của mình chút nào."],
+        ],
+      },
     },
     reise: {
-      title_de: "Kleine Reise durch Deutschland",
-      title_vi: "Chuyến du hành nho nhỏ qua nước Đức",
-      intro: [
-        "Mit meinem Rucksack startete ich früh am Morgen in eine neue Stadt.",
-        "Với chiếc ba lô trên vai, tôi khởi hành từ sáng sớm tới một thành phố mới.",
-      ],
-      connectors: [
-        ["Schon am ersten Halt fiel mir eine Sache auf:", "Ngay tại điểm dừng đầu tiên, tôi đã chú ý thấy một điều:"],
-        ["Unterwegs beobachtete ich viele Menschen.", "Trên đường đi, tôi quan sát thấy rất nhiều người."],
-        ["Nach einer kurzen Pause ging es weiter.", "Sau một khoảng nghỉ ngắn, hành trình lại tiếp tục."],
-        ["Plötzlich entdeckte ich etwas Neues:", "Bất chợt, tôi phát hiện ra một điều mới mẻ:"],
-        ["Kurz vor der Rückfahrt lächelte ich zufrieden.", "Ngay trước lúc quay về, tôi mỉm cười đầy hài lòng."],
-      ],
-      outro: [
-        "Reisen öffnet nicht nur den Blick für die Welt, sondern macht jede Vokabel lebendig!",
-        "Du lịch không chỉ mở mang tầm mắt ra thế giới mà còn làm từng từ vựng trở nên sống động!",
-      ],
+      title_de: "Wochenendausflug mit dem Zug",
+      title_vi: "Chuyến đi cuối tuần bằng tàu hỏa",
+      intro: {
+        A1: ["Am Samstagmorgen stieg ich mit meinem kleinen Rucksack in den Zug nach Heidelberg.", "Sáng thứ Bảy, tôi mang chiếc ba lô nhỏ lên chuyến tàu đi Heidelberg."],
+        A2: ["Mit einem heißen Getränk in der Hand stieg ich früh am Morgen in den Zug, um endlich eine neue Stadt zu entdecken.", "Tay cầm ly đồ uống nóng, tôi lên tàu từ sáng sớm để khám phá một thành phố mới."],
+        B1: ["Noch bevor die Sonne richtig aufging, saß ich bereits am Fensterplatz meines Zuges und blickte voller Vorfreude auf die vorbeiziehende Landschaft.", "Ngay trước khi mặt trời lên hẳn, tôi đã ngồi bên cửa sổ toa tàu, háo hức ngắm nhìn phong cảnh lướt qua."],
+      },
+      outro: {
+        A1: ["Auf der Rückfahrt war ich sicher: Diese kleine Reise vergesse ich nicht.", "Trên chuyến tàu về, tôi chắc chắn rằng mình sẽ không quên chuyến đi nhỏ này."],
+        A2: ["Auf der Heimfahrt schaute ich mir noch einmal die Fotos an und wusste, dass ich bald wiederkommen möchte.", "Trên đường về nhà, tôi xem lại những bức ảnh và biết rằng mình sẽ sớm quay lại nơi này."],
+        B1: ["Als der Zug abends wieder in meinen Heimatbahnhof einfuhr, fühlte sich diese kurze Auszeit fast wie ein ganzer Urlaub an.", "Khi đoàn tàu tối muộn trở về ga quê nhà, chuyến đi ngắn ngủi ấy mang lại cảm giác trọn vẹn chẳng khác nào một kỳ nghỉ dài."],
+      },
+      beats: {
+        time_event: [
+          ["Gerade weil {nom} so perfekt für einen Ausflug war, hatte ich die Fahrkarte schon Tage vorher gebucht.", "Chính vì {vi} quá lý tưởng cho một chuyến dã ngoại nên tôi đã đặt vé tàu từ mấy hôm trước."],
+          ["Ich wollte {akk} nutzen, um dem Alltag kurz zu entfliehen.", "Tôi muốn tận dụng {vi} để tạm rời xa nhịp sống thường ngày một chút."],
+        ],
+        object: [
+          ["In meinem Rucksack lag {nom} ganz oben, weil man auf Reisen nie weiß, was man braucht.", "Trong ba lô, tôi đặt {vi} ở ngay ngăn trên cùng vì đi xa chẳng biết khi nào sẽ cần tới."],
+          ["Kaum angekommen, holte ich {akk} heraus und orientierte mich am Stadtplan.", "Vừa đặt chân tới nơi, tôi liền lấy {vi} ra và xem đường đi."],
+        ],
+        food: [
+          ["Am Zielbahnhof roch es verlockend, also gönnte ich mir sofort {akk_indef} auf die Hand.", "Tại nhà ga đích đến, mùi thơm quyến rũ khiến tôi tự thưởng ngay {vi}."],
+          ["Bei einer kleinen Rast auf der Altstadtterrasse probierte ich {akk_indef} aus der Region.", "Lúc nghỉ chân ở khu phố cổ, tôi thử thưởng thức {vi} đặc sản địa phương."],
+        ],
+        place: [
+          ["Mein erster Spaziergang führte mich direkt an {dat} vorbei, wo die Straßen schon richtig lebendig waren.", "Chặng đi bộ đầu tiên đưa tôi đi ngang qua {vi}, nơi đường phố đã rất nhộn nhịp."],
+          ["Später erkundete ich auch die Umgebung rund um {akk}, abseits der großen Touristenstraßen.", "Sau đó tôi còn khám phá cả khu vực quanh {vi}, tách biệt khỏi những con phố đông khách du lịch."],
+        ],
+        nature_animal: [
+          ["Auf dem Aussichtspunkt bemerkte ich {akk_indef} und hielt diesen Anblick sofort mit der Kamera fest.", "Trên đài ngắm cảnh, tôi bắt gặp {vi} và lập tức giơ máy ảnh ghi lại khoảnh khắc đó."],
+          ["Entlang des Flusses begegnete mir {nom_indef} – ein ruhiges Bild mitten auf der Reise.", "Dọc bờ sông tôi bắt gặp {vi}, tạo nên một khung cảnh thật bình yên giữa chuyến đi."],
+        ],
+        person: [
+          ["Am Marktplatz half mir {nom_indef} freundlich weiter und gab mir einen echten Geheimtipp.", "Ở quảng trường chợ, {vi} đã nhiệt tình chỉ đường và mách cho tôi một địa điểm rất hay."],
+          ["Im Zugabteil kam ich mit {dat_indef} ins Gespräch über die schönsten Ecken der Stadt.", "Trong khoang tàu, tôi bắt chuyện với {vi} về những góc đẹp nhất của thành phố."],
+        ],
+        feeling_abstract: [
+          ["Beim Blick über die alten Dächer überkam mich plötzlich ein tiefes Gefühl von {word}.", "Khi phóng tầm mắt qua những mái nhà cổ, trong lòng tôi bỗng dâng lên cảm giác về {vi}."],
+          ["Genau wegen solcher Momente voller {word} liebe ich es, neue Orte zu besuchen.", "Chính vì những khoảnh khắc tràn đầy {vi} như thế mà tôi luôn yêu thích việc đặt chân tới những vùng đất mới."],
+        ],
+        generic_noun: [
+          ["Während der gesamten Fahrt begleitete mich der Gedanke an {akk}.", "Trong suốt chặng đường, suy nghĩ về {vi} cứ đi cùng tôi."],
+          ["Am Ende hatte sogar {nom} seinen festen Platz in meinem Reisetagebuch.", "Cuối cùng thì ngay cả {vi} cũng có một vị trí riêng trong cuốn nhật ký hành trình của tôi."],
+        ],
+        action: [
+          ["Vor der Weiterfahrt wollte ich unbedingt noch {word}, um nichts zu verpassen.", "Trước khi đi tiếp, tôi nhất định muốn {vi} để không bỏ lỡ điều gì."],
+          ["Am Nachmittag hatte ich genug Zeit, um gemütlich zu {word}.", "Đến buổi chiều, tôi có đủ thời gian để thong thả {vi}."],
+        ],
+        adjective: [
+          ["Die Stimmung in den kleinen Gassen war den ganzen Nachmittag über wunderbar {word_lower}.", "Không khí trong những con hẻm nhỏ suốt buổi chiều thật {vi}."],
+          ["Besonders der Blick vom Berg wirkte unglaublich {word_lower}.", "Đặc biệt là khung cảnh nhìn từ trên núi xuống trông thật {vi}."],
+        ],
+        adverb: [
+          ["Der Zug hatte zwar fünf Minuten Verspätung, aber {word_lower} erreichte ich mein Ziel ohne Stress.", "Dù tàu trễ năm phút, nhưng {vi} tôi vẫn đến nơi thật nhẹ nhàng không chút vội vã."],
+          ["{word_cap} lief meine Planung besser, als ich es erwartet hatte.", "{vi_cap}, kế hoạch của tôi diễn ra suôn sẻ hơn cả mong đợi."],
+        ],
+      },
     },
     dialog: {
-      title_de: "Ein Gespräch im Lieblingscafé",
-      title_vi: "Cuộc trò chuyện tại quán cà phê yêu thích",
-      intro: [
-        "Lukas: Hallo Minh! Schön, dass wir uns heute treffen. Wie läuft dein Deutsch?",
-        "Lukas: Chào Minh! Vui quá hôm nay tụi mình gặp được nhau. Việc học tiếng Đức của bạn sao rồi?",
-      ],
-      connectors: [
-        ["Minh: Danke, richtig gut! Hör mal, ich habe heute ein tolles Beispiel gelernt:", "Minh: Cảm ơn bạn, tiến triển tốt lắm! Nghe này, hôm nay mình học được một ví dụ hay lắm:"],
-        ["Lukas: Das klingt super! Und fällt dir noch ein Satz ein?", "Lukas: Nghe tuyệt đấy! Thế bạn còn nhớ thêm câu nào nữa không?"],
-        ["Minh: Ja, pass auf:", "Minh: Có chứ, nghe đây:"],
-        ["Lukas: Haha, genau so sprechen wir hier jeden Tag!", "Lukas: Haha, bọn mình ở đây ngày nào cũng nói y như vậy đấy!"],
-        ["Minh: Und schau mal, dieses Wort benutze ich auch sehr gern:", "Minh: Với cả xem này, từ này mình cũng rất thích dùng:"],
-      ],
-      outro: [
-        "Lukas: Perfekt! Wenn du so weiterübst, sprechen wir bald nur noch auf Deutsch.",
-        "Lukas: Hoàn hảo! Nếu bạn cứ luyện tập như thế này, chẳng mấy chốc tụi mình sẽ chỉ nói chuyện bằng tiếng Đức thôi.",
-      ],
+      title_de: "Kaffeepause mit Lukas",
+      title_vi: "Giờ nghỉ cà phê cùng Lukas",
+      intro: {
+        A1: ["Lukas: Hallo Minh! Schön, dass du Zeit für einen Kaffee hast. Wie war dein Tag bisher?", "Lukas: Chào Minh! Vui quá hôm nay bạn rảnh đi uống cà phê. Hôm nay của bạn thế nào?"],
+        A2: ["Lukas: Hallo Minh! Setz dich doch. Ich war heute schon den ganzen Morgen unterwegs – und wie lief dein Tag?", "Lukas: Chào Minh! Ngồi xuống đi. Sáng giờ mình chạy ngoài đường suốt, còn hôm nay của bạn sao rồi?"],
+        B1: ["Lukas: Endlich treffen wir uns wieder, Minh! Erzähl mal ehrlich: Was hast du heute erlebt, seit wir uns das letzte Mal gesehen haben?", "Lukas: Cuối cùng tụi mình cũng gặp lại nhau rồi Minh ơi! Kể thật nghe xem hôm nay bạn đã trải qua chuyện gì nào?"],
+      },
+      outro: {
+        A1: ["Lukas: Das klingt nach einem richtig guten Tag! Bis morgen beim Deutschkurs!", "Lukas: Nghe đúng là một ngày tuyệt vời! Hẹn gặp lại ngày mai ở lớp tiếng Đức nhé!"],
+        A2: ["Lukas: Haha, genau so soll es sein! Lass uns noch einen zweiten Kaffee bestellen.", "Lukas: Haha, đúng chuẩn phải thế! Tụi mình gọi thêm ly cà phê nữa nhé."],
+        B1: ["Lukas: Wenn man so aufmerksam durch den Alltag geht wie du, wird selbst ein gewöhnlicher Tag zu einer kleinen Geschichte.", "Lukas: Nếu lúc nào cũng để ý từng điều nhỏ nhặt quanh mình như bạn thì ngay cả một ngày bình thường cũng thành một câu chuyện hay."],
+      },
+      beats: {
+        time_event: [
+          ["Minh: Danke, super! Ich freue mich schon riesig auf {akk}, da habe ich endlich frei.", "Minh: Cảm ơn bạn, ổn lắm! Mình đang háo hức chờ {vi} vì lúc đó mới được nghỉ."],
+          ["Lukas: Mir geht es genauso, besonders wenn {nom} vor der Tür steht.", "Lukas: Mình cũng y vậy, nhất là mỗi khi {vi} sắp đến gần."],
+        ],
+        object: [
+          ["Minh: Stell dir vor, heute früh habe ich fast {akk} zu Hause vergessen, doch zum Glück fiel es mir noch rechtzeitig vor der Tür ein.", "Minh: Tưởng tượng xem, sáng nay mình suýt nữa để quên {vi} ở nhà, may mà vừa ra tới cửa đã nhớ ra kịp."],
+          ["Lukas: Echt? Ohne {akk} gehe ich morgens gar nicht erst aus der Wohnung!", "Lukas: Thật á? Không có {vi} là buổi sáng mình chẳng bước chân ra khỏi nhà đâu!"],
+        ],
+        food: [
+          ["Minh: Auf dem Herweg habe ich mir übrigens noch {akk_indef} geholt – willst du auch probieren?", "Minh: À trên đường tới đây mình còn mua thêm {vi}, bạn có muốn thử cùng không?"],
+          ["Lukas: Oh ja, gern! Zu einer guten Unterhaltung passt {nom_indef} immer perfekt.", "Lukas: Ồ có chứ! Vừa trò chuyện vừa thưởng thức {vi} thì còn gì bằng."],
+        ],
+        place: [
+          ["Minh: Vorhin bin ich extra einen kleinen Umweg an {dat} vorbei gegangen, weil ich noch etwas frische Luft schnappen wollte.", "Minh: Lúc nãy mình cố tình đi vòng ngang qua {vi} một chút để hít thở không khí trong lành."],
+          ["Lukas: Ach wirklich? An {dat} komme ich auch fast jeden Tag vorbei.", "Lukas: À thế hả? Mình cũng gần như ngày nào cũng đi ngang qua {vi} đấy."],
+        ],
+        nature_animal: [
+          ["Minh: Und direkt vor dem Café habe ich vorhin {akk_indef} gesehen, das sah richtig süß aus.", "Minh: Mà ngay trước quán cà phê lúc nãy mình vừa nhìn thấy {vi}, trông dễ thương cực kỳ."],
+          ["Lukas: Kein Wunder bei diesem Licht – {nom_indef} fällt einem in der Stadt sofort auf.", "Lukas: Thảo nào dưới ánh nắng thế này, bắt gặp {vi} giữa phố là chú ý ngay."],
+        ],
+        person: [
+          ["Minh: Außerdem habe ich unterwegs {akk_indef} getroffen und wir haben kurz geplaudert.", "Minh: Ngoài ra trên đường mình còn gặp {vi} và tụi mình đứng nói chuyện đôi câu."],
+          ["Lukas: Wie schön! Solche spontanen Treffen mit {dat_indef} mag ich total.", "Lukas: Hay quá! Mình rất thích những lần tình cờ gặp {vi} như thế."],
+        ],
+        feeling_abstract: [
+          ["Minh: Weißt du, in diesem Café spürt man sofort {akk_indef}, deshalb komme ich so gern hierher.", "Minh: Bạn biết không, ngồi trong quán này là cảm nhận được ngay {vi}, bảo sao mình thích tới đây thế."],
+          ["Lukas: Da hast du recht – ein bisschen {word} tut nach einer langen Woche richtig gut.", "Lukas: Bạn nói chuẩn đấy, một chút {vi} sau cả tuần dài thực sự rất dễ chịu."],
+        ],
+        generic_noun: [
+          ["Minh: Ach ja, ich wollte dich noch etwas über {akk} fragen.", "Minh: À đúng rồi, mình còn định hỏi bạn một chút về {vi}."],
+          ["Lukas: Klar, mit {dat} kenne ich mich inzwischen ganz gut aus!", "Lukas: Được chứ, giờ mình cũng khá rành về {vi} rồi đấy!"],
+        ],
+        action: [
+          ["Minh: Nachher muss ich allerdings noch schnell {word}, bevor die Geschäfte schließen.", "Minh: Nhưng lát nữa mình vẫn phải tranh thủ {vi} trước khi các cửa hàng đóng cửa."],
+          ["Lukas: Wenn du willst, können wir das nach dem Kaffee zusammen {word}.", "Lukas: Nếu bạn muốn, uống xong cà phê tụi mình có thể cùng nhau {vi}."],
+        ],
+        adjective: [
+          ["Minh: Auf jeden Fall finde ich die Stimmung hier heute richtig {word_lower}.", "Minh: Dù sao thì mình thấy không khí ở đây hôm nay thật sự rất {vi}."],
+          ["Lukas: Stimmt, heute wirkt alles irgendwie besonders {word_lower}.", "Lukas: Đúng rồi, hôm nay tự dưng mọi thứ trông thật {vi}."],
+        ],
+        adverb: [
+          ["Minh: Ich hatte heute wenig geschlafen, aber {word_lower} bin ich jetzt hellwach.", "Minh: Hôm nay mình ngủ hơi ít, nhưng {vi} bây giờ mình tỉnh táo hẳn rồi."],
+          ["Lukas: {word_cap} bist du ja pünktlich hier angekommen – das zählt!", "Lukas: {vi_cap} thì bạn vẫn đến đây đúng giờ, thế là quá ổn rồi!"],
+        ],
+      },
     },
     lustig: {
-      title_de: "Eine etwas verrückte Geschichte",
-      title_vi: "Một câu chuyện hơi quái chiêu nhưng vui nhộn",
-      intro: [
-        "Manchmal passieren im Leben Dinge, die fast wie aus einem Film klingen.",
-        "Đôi khi trong cuộc sống xảy ra những chuyện nghe chẳng khác gì phim ảnh.",
-      ],
-      connectors: [
-        ["Zuerst schien alles völlig normal.", "Ban đầu mọi thứ trông có vẻ hoàn toàn bình thường."],
-        ["Doch dann kam die erste Überraschung:", "Nhưng rồi điều bất ngờ đầu tiên ập tới:"],
-        ["Niemand hatte damit gerechnet, aber genau das passierte:", "Chẳng ai ngờ tới, thế nhưng chính xác chuyện đó đã xảy ra:"],
-        ["Ich musste laut lachen und dachte sofort:", "Tôi phải bật cười thành tiếng và nghĩ ngay:"],
-        ["Am Schluss staunten sogar die Nachbarn.", "Cuối cùng đến cả hàng xóm cũng phải tròn mắt kinh ngạc."],
-      ],
-      outro: [
-        "Seit diesem verrückten Tag vergesse ich keines dieser Wörter mehr!",
-        "Kể từ cái ngày kỳ quặc đó, tôi chẳng bao giờ quên nổi một từ nào trong số này nữa!",
-      ],
+      title_de: "Ein ziemlich chaotischer Morgen",
+      title_vi: "Một buổi sáng hơi rối tung nhưng vui nhộn",
+      intro: {
+        A1: ["Heute Morgen lief bei mir erst mal alles ein bisschen schief, aber am Ende musste ich laut lachen.", "Sáng nay mọi chuyện ban đầu hơi rối tung một chút, nhưng cuối cùng tôi lại bật cười thành tiếng."],
+        A2: ["Eigentlich sollte heute ein ganz ruhiger Tag werden, doch schon nach zehn Minuten verwandelte sich mein Morgen in eine kleine Komödie.", "Đáng ra hôm nay là một ngày yên ả, thế mà chỉ sau mười phút buổi sáng của tôi đã biến thành một vở hài kịch nho nhỏ."],
+        B1: ["Manchmal plant man seinen Tag bis ins kleinste Detail, und dann beschließt das Leben, ein völlig anderes Drehbuch zu schreiben.", "Đôi khi người ta lên kế hoạch tỉ mỉ từng chút một, rồi cuộc đời lại quyết định viết ra một kịch bản hoàn toàn khác."],
+      },
+      outro: {
+        A1: ["Am Ende war alles wieder gut, und ich hatte eine lustige Geschichte zu erzählen.", "Cuối cùng mọi chuyện đều ổn thỏa và tôi lại có một câu chuyện vui để kể."],
+        A2: ["So chaotisch der Start auch war – am Ende lächelte ich und merkte, wie lebendig dieser Tag gewesen war.", "Dù khởi đầu có lộn xộn đến đâu thì cuối cùng tôi vẫn mỉm cười vì thấy ngày hôm nay thật sống động."],
+        B1: ["Rückblickend war genau dieses kleine Durcheinander der Grund, warum ich mich noch jahrelang grinsend an diesen Tag erinnern werde.", "Nghĩ lại thì chính sự rối rắm nho nhỏ ấy lại là lý do khiến nhiều năm sau tôi vẫn sẽ bật cười khi nhớ về ngày hôm nay."],
+      },
+      beats: {
+        time_event: [
+          ["Schon beim Aufwachen merkte ich, dass {nom} eindeutig zu früh begonnen hatte.", "Ngay lúc tỉnh giấc tôi đã nhận ra {vi} rõ ràng bắt đầu quá sớm rồi."],
+          ["Ausgerechnet für {akk} hatte ich mir den Wecker natürlich falsch gestellt.", "Đúng ngay dịp {vi} thì tôi lại đặt nhầm chuông báo thức."],
+        ],
+        object: [
+          ["In meiner Hektik griff ich blind nach {dat} und merkte erst später, dass ich im Halbschlaf völlig falsch gegriffen hatte.", "Trong lúc cuống cuồng tôi vơ vội lấy {vi}, lát sau mới nhận ra mình ngái ngủ nên cầm nhầm mất rồi."],
+          ["Halb angezogen suchte ich verzweifelt {akk}, bis mir auffiel, dass meine Suche völlig unnötig war.", "Mặc đồ dở dang, tôi cuống lên tìm {vi} khắp nơi cho tới khi nhận ra nãy giờ tìm nhầm chỗ."],
+        ],
+        food: [
+          ["Als Trost schnappte ich mir schnell {akk_indef}, fiel dabei aber fast über meine eigenen Schuhe.", "Để tự an ủi, tôi vội chộp lấy {vi} nhưng suýt nữa thì vấp ngã vào chính đôi giày của mình."],
+          ["Immerhin schmeckte {nom} so gut, dass mein Ärger sofort halb verflogen war.", "Ít ra thì {vi} ngon đến mức cơn bực của tôi bay biến mất một nửa ngay lập tức."],
+        ],
+        place: [
+          ["Kurz darauf stand ich völlig außer Atem vor {dat} und stellte fest, dass ich fünf Minuten zu früh war.", "Ngay sau đó tôi đứng thở hổn hển trước {vi} rồi phát hiện ra mình còn đến sớm tận năm phút."],
+          ["Statt direkt abzubiegen, landete ich aus Versehen genau bei {dat}.", "Thay vì rẽ thẳng, tôi lại vô tình đi lạc đúng tới {vi}."],
+        ],
+        nature_animal: [
+          ["Als ob das nicht reichte, beobachtete mich plötzlich {nom_indef} ganz neugierig vom Wegesrand.", "Như thể chừng đó chưa đủ, bỗng có {vi} từ bên vệ đường nhìn tôi đầy tò mò."],
+          ["Wenig später sorgte auch noch {nom_indef} für ein kleines Grinsen bei allen Passanten.", "Một lát sau, thêm cả {vi} lại khiến mấy người đi đường bật cười theo."],
+        ],
+        person: [
+          ["Zum Glück sah {nom_indef} die ganze Szene und lachte so herzlich mit, dass mir nichts mehr peinlich war.", "May thay {vi} chứng kiến cả cảnh đó và cười sảng khoái cùng tôi khiến tôi hết sạch ngại ngùng."],
+          ["Selbst {nom} konnte sich ein Schmunzeln nicht verkneifen und winkte mir fröhlich zu.", "Đến cả {vi} cũng không nhịn được cười và vẫy tay chào tôi thật vui vẻ."],
+        ],
+        feeling_abstract: [
+          ["Mitten in diesem kleinen Chaos spürte ich plötzlich eine unerwartete Welle von {word}.", "Giữa khung cảnh hơi lộn xộn ấy, tôi bỗng cảm nhận được một làn sóng {vi} thật bất ngờ."],
+          ["Am Ende verwandelte sich die ganze Aufregung doch noch in {akk}.", "Cuối cùng thì mọi sự cuống cuồng cũng hóa thành {vi} trọn vẹn."],
+        ],
+        generic_noun: [
+          ["Und als ob es geplant gewesen wäre, spielte auch {nom} noch eine witzige Nebenrolle.", "Và như thể được sắp đặt từ trước, ngay cả {vi} cũng đóng một vai phụ hài hước."],
+          ["Ohne {akk} wäre dieser Morgen nur halb so lustig gewesen.", "Không có {vi} thì buổi sáng nay chắc chỉ vui bằng một nửa."],
+        ],
+        action: [
+          ["Eigentlich wollte ich ganz seriös {word}, aber mein Plan hatte offensichtlich Humor.", "Thật ra tôi định nghiêm túc {vi}, nhưng rõ ràng kế hoạch của tôi lại có khiếu hài hước."],
+          ["Mir blieb nichts anderes übrig, als tief durchzuatmen und einfach weiter zu {word}.", "Tôi chẳng còn cách nào khác ngoài hít thở sâu và cứ thế tiếp tục {vi}."],
+        ],
+        adjective: [
+          ["Die ganze Situation war im Nachhinein so herrlich {word_lower}, dass ich nicht böse sein konnte.", "Cả tình huống ấy nghĩ lại thật {vi} đến mức tôi chẳng thể giận nổi."],
+          ["Selbst die Leute neben mir fanden den Moment ziemlich {word_lower}.", "Đến cả những người đứng cạnh tôi cũng thấy khoảnh khắc đó khá {vi}."],
+        ],
+        adverb: [
+          ["Alles lief anders als gedacht, doch {word_lower} endete der Morgen besser als geplant.", "Mọi thứ diễn ra khác hẳn dự tính, nhưng {vi} buổi sáng lại kết thúc suôn sẻ hơn cả mong đợi."],
+          ["{word_cap} nahm ich das kleine Missgeschick mit einem Lächeln hin.", "{vi_cap}, tôi đón nhận sự cố nho nhỏ đó bằng một nụ cười."],
+        ],
+      },
     },
   };
+
+  function cleanViMeaning(meaningVi) {
+    let text = String(meaningVi || "").replace(/\([^)]*\)/g, "").trim();
+    for (const sep of [";", "/", ","]) {
+      if (text.includes(sep)) {
+        text = text.split(sep)[0].trim();
+      }
+    }
+    text = text.replace(/\s+/g, " ").replace(/^[ .,:;]+|[ .,:;]+$/g, "");
+    if (!text) return "từ này";
+    return text[0].toLowerCase() + text.slice(1);
+  }
+
+  function declineNoun(article, word, kase = "nom", definite = true) {
+    const art = String(article || "").trim().toLowerCase();
+    if (art.includes("số nhiều") || art.includes("plural")) {
+      return kase === "dat" ? `den ${word}` : `die ${word}`;
+    }
+    if (!["der", "die", "das"].includes(art)) return word;
+    const defTable = {
+      der: { nom: "der", akk: "den", dat: "dem" },
+      die: { nom: "die", akk: "die", dat: "der" },
+      das: { nom: "das", akk: "das", dat: "dem" },
+    };
+    const indefTable = {
+      der: { nom: "ein", akk: "einen", dat: "einem" },
+      die: { nom: "eine", akk: "eine", dat: "einer" },
+      das: { nom: "ein", akk: "ein", dat: "einem" },
+    };
+    const chosen = (definite ? defTable : indefTable)[art][kase] || art;
+    return `${chosen} ${word}`;
+  }
+
+  function classifyStoryWord(w) {
+    const pos = String(w.part_of_speech || "").toLowerCase();
+    const wordLower = String(w.word || "").toLowerCase();
+    const tagsText = (w.tags || []).map((t) => String(t).toLowerCase()).join(" ");
+
+    if (pos.includes("động từ")) return ["verb", "action"];
+    if (pos.includes("liên từ") || (pos.includes("trạng từ") && !pos.includes("tính từ"))) return ["adv", "adverb"];
+    if (pos.includes("tính từ")) return ["adj", "adjective"];
+
+    for (const [cat, keywords] of Object.entries(STORY_CATEGORY_KEYWORDS)) {
+      if (keywords.some((kw) => wordLower.includes(kw))) return ["noun", cat];
+    }
+
+    if (tagsText.includes("ẩm thực")) return ["noun", "food"];
+    if (tagsText.includes("nơi chốn") || tagsText.includes("du lịch")) return ["noun", "place"];
+    if (tagsText.includes("động vật") || tagsText.includes("thiên nhiên") || tagsText.includes("thời tiết")) return ["noun", "nature_animal"];
+    if (tagsText.includes("đồ vật") || tagsText.includes("giao thông") || tagsText.includes("quần áo")) return ["noun", "object"];
+    if (tagsText.includes("con người")) return ["noun", "person"];
+    if (tagsText.includes("cảm xúc") || tagsText.includes("tư duy") || tagsText.includes("văn hóa")) return ["noun", "feeling_abstract"];
+    if (tagsText.includes("thời gian") || tagsText.includes("lễ hội")) return ["noun", "time_event"];
+
+    return ["noun", "generic_noun"];
+  }
+
+  function renderStoryBeat(w, topic, usedVariations) {
+    const [, cat] = classifyStoryWord(w);
+    const plot = COHERENT_STORY_PLOTS[topic] || COHERENT_STORY_PLOTS.alltag;
+    const beatsForCat = plot.beats[cat] || plot.beats.generic_noun;
+    const varIdx = usedVariations[cat] || 0;
+    usedVariations[cat] = varIdx + 1;
+    const [tplDe, tplVi] = beatsForCat[varIdx % beatsForCat.length];
+
+    const word = String(w.word || "").trim();
+    const article = String(w.article || "").trim();
+    const viGloss = cleanViMeaning(w.meaning_vi);
+    const viCap = viGloss ? viGloss[0].toUpperCase() + viGloss.slice(1) : viGloss;
+
+    const tokens = {
+      word,
+      word_lower: word.toLowerCase(),
+      word_cap: word ? word[0].toUpperCase() + word.slice(1) : word,
+      nom: declineNoun(article, word, "nom", true),
+      akk: declineNoun(article, word, "akk", true),
+      dat: declineNoun(article, word, "dat", true),
+      nom_indef: declineNoun(article, word, "nom", false),
+      akk_indef: declineNoun(article, word, "akk", false),
+      dat_indef: declineNoun(article, word, "dat", false),
+    };
+
+    const deSentence = tplDe.replace(/\{(\w+)\}/g, (_, k) => tokens[k] ?? "");
+    const viSentence = tplVi.replace(/\{(\w+)\}/g, (_, k) => (k === "vi_cap" ? viCap : viGloss));
+    return { de: deSentence, vi: viSentence };
+  }
 
   let curatedCache = null;
 
@@ -1263,9 +1568,12 @@ Trả về ĐÚNG 1 JSON object hợp lệ:
     if (!chosen.length) {
       chosen = shuffle(savedWords).slice(0, Math.max(2, Math.min(savedWords.length, Number(payload.word_count || 5))));
     }
+    const chosenOrdered = [...chosen].sort(
+      (a, b) => (STORY_ARC_ORDER[classifyStoryWord(a)[1]] ?? 6) - (STORY_ARC_ORDER[classifyStoryWord(b)[1]] ?? 6)
+    );
     const topic = payload.topic || "alltag";
     const level = payload.level || "A2";
-    const targetWords = chosen.map((w) => ({
+    const targetWords = chosenOrdered.map((w) => ({
       id: w.id,
       word: w.word,
       article: w.article || "",
@@ -1277,8 +1585,8 @@ Trả về ĐÚNG 1 JSON object hợp lệ:
     const settings = getSettings(true);
     let draft = null;
     if (settings.gemini_api_key) {
-      const brief = chosen.map((w) => `${w.article ? w.article + " " : ""}${w.word} (${w.meaning_vi})`).join(", ");
-      const prompt = `Hãy viết một đoạn văn ngắn tiếng Đức trình độ ${level}, chủ đề ${topic}, lồng ghép tự nhiên các từ: ${brief}. Trả về JSON {"title_de":"...","title_vi":"...","paragraphs":[{"de":"...","vi":"..."}]}.`;
+      const brief = chosenOrdered.map((w) => `${w.article ? w.article + " " : ""}${w.word} (${w.meaning_vi})`).join(", ");
+      const prompt = `Hãy viết MỘT câu chuyện ngắn hoặc đoạn hội thoại tiếng Đức có cốt truyện liền mạch, logic từ đầu đến cuối ở trình độ ${level}, chủ đề ${topic}. Lồng ghép tự nhiên các từ sau vào cùng một mạch truyện thống nhất (TUYỆT ĐỐI KHÔNG ghép các câu ví dụ rời rạc): ${brief}. Trả về JSON {"title_de":"...","title_vi":"...","paragraphs":[{"de":"...","vi":"..."}]}.`;
       const ai = await geminiGenerate(prompt, settings.gemini_api_key);
       if (ai?.paragraphs?.length) {
         draft = {
@@ -1286,7 +1594,7 @@ Trả về ĐÚNG 1 JSON object hợp lệ:
           title_vi: ai.title_vi || "Câu chuyện tiếng Đức của tôi",
           topic,
           level,
-          word_ids: chosen.map((w) => w.id),
+          word_ids: chosenOrdered.map((w) => w.id),
           target_words: targetWords,
           paragraphs: ai.paragraphs,
         };
@@ -1294,23 +1602,22 @@ Trả về ĐÚNG 1 JSON object hợp lệ:
     }
 
     if (!draft) {
-      const frame = TOPIC_FRAMES[topic] || TOPIC_FRAMES.alltag;
-      const paragraphs = [{ de: frame.intro[0], vi: frame.intro[1] }];
-      chosen.forEach((w, idx) => {
-        const [connDe, connVi] = frame.connectors[idx % frame.connectors.length];
-        const ex = (w.examples || [])[0];
-        const artW = w.article ? `${w.article} ${w.word}` : w.word;
-        const exDe = ex?.de || `Dabei spielte '${artW}' eine wichtige Rolle.`;
-        const exVi = ex?.vi || `Trong lúc đó, '${artW}' (${w.meaning_vi}) đóng một vai trò quan trọng.`;
-        paragraphs.push({ de: `${connDe} ${exDe}`, vi: `${connVi} ${exVi}` });
-      });
-      paragraphs.push({ de: frame.outro[0], vi: frame.outro[1] });
+      const plot = COHERENT_STORY_PLOTS[topic] || COHERENT_STORY_PLOTS.alltag;
+      const lvl = ["A1", "A2", "B1"].includes(level) ? level : "A2";
+      const [introDe, introVi] = plot.intro[lvl];
+      const [outroDe, outroVi] = plot.outro[lvl];
+      const paragraphs = [{ de: introDe, vi: introVi }];
+      const usedVariations = {};
+      for (const w of chosenOrdered) {
+        paragraphs.push(renderStoryBeat(w, topic, usedVariations));
+      }
+      paragraphs.push({ de: outroDe, vi: outroVi });
       draft = {
-        title_de: frame.title_de,
-        title_vi: frame.title_vi,
+        title_de: plot.title_de,
+        title_vi: plot.title_vi,
         topic,
         level,
-        word_ids: chosen.map((w) => w.id),
+        word_ids: chosenOrdered.map((w) => w.id),
         target_words: targetWords,
         paragraphs,
       };
