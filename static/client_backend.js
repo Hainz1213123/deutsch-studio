@@ -7,6 +7,7 @@
     quizzes: "deutschstudio_v1_quizzes",
     settings: "deutschstudio_v1_settings",
     seeded: "deutschstudio_v1_seeded",
+    quizCorpusCache: "deutschstudio_v1_quiz_corpus_cache",
   };
 
   const STARTER_WORDS = [
@@ -1432,7 +1433,7 @@ Trả về ĐÚNG 1 JSON object hợp lệ:
       "B1-B2": {
         a: "Sag mal, wo muss ich gleich aussteigen, um zur Notaufnahme zu kommen?",
         b: "Direkt an der nächsten Haltestelle, das Krankenhaus liegt gleich rechts hinter der Ampel.",
-        vi: "Này, lát nữa mình xuống trạm nào để vào phòng cấp cứu? — Ngay trạm tiếp theo đấy, bệnh viện nằm ngay bên phải sau đèn giao thông.",
+        vi: "Này, lát nữa mình xuống trạm nào để vào phòng cấp cứu? / Ngay trạm tiếp theo đấy, bệnh viện nằm ngay bên phải sau đèn giao thông.",
         art_s: "Gegenüber von _____ Krankenhaus befindet sich übrigens auch die Apotheke.",
         art_ans: "dem",
         art_note: "'gegenüber von' đi với Dativ; 'das Krankenhaus' chia Dativ thành 'dem Krankenhaus'.",
@@ -1440,7 +1441,7 @@ Trả về ĐÚNG 1 JSON object hợp lệ:
       "B2-C1": {
         a: "Hat sich dein Kollege nach der Operation eigentlich schon wieder gemeldet?",
         b: "Ja, zum Glück! Er darf das Krankenhaus voraussichtlich schon übermorgen wieder verlassen.",
-        vi: "Đồng nghiệp của bạn sau ca mổ đã liên lạc lại chưa? — Rồi, may quá! Dự kiến ngày kia anh ấy đã được xuất viện rồi.",
+        vi: "Đồng nghiệp của bạn sau ca mổ đã liên lạc lại chưa? / Rồi, may quá! Dự kiến ngày kia anh ấy đã được xuất viện rồi.",
         art_s: "Ohne _____ Krankenhaus in unserer Nähe hätten wir heute ein echtes Problem gehabt.",
         art_ans: "das",
         art_note: "'ohne' luôn đi với Akkusativ; 'das Krankenhaus' giữ nguyên 'das'.",
@@ -1448,9 +1449,9 @@ Trả về ĐÚNG 1 JSON object hợp lệ:
     },
     schmetterling: {
       "B1-B2": {
-        a: "Schau mal dort drüben auf dem Balkon – was flattert denn da zwischen den Kräutern?",
+        a: "Schau mal dort drüben auf dem Balkon, was flattert denn da zwischen den Kräutern?",
         b: "Ach, wie schön! Das ist ein riesiger Schmetterling, der wohl Nektar sucht.",
-        vi: "Nhìn kia ngoài ban công xem, cái gì đang bay rập rờn giữa đám rau thơm thế? — Ôi đẹp quá! Đó là một con bướm to đang tìm mật hoa đấy.",
+        vi: "Nhìn kia ngoài ban công xem, cái gì đang bay rập rờn giữa đám rau thơm thế? / Ôi đẹp quá! Đó là một con bướm to đang tìm mật hoa đấy.",
         art_s: "Hast du _____ Schmetterling auf meinem Rucksack überhaupt bemerkt?",
         art_ans: "den",
         art_note: "'bemerken' lấy tân ngữ Akkusativ; 'der Schmetterling' chuyển thành 'den Schmetterling'.",
@@ -1458,25 +1459,25 @@ Trả về ĐÚNG 1 JSON object hợp lệ:
       "B2-C1": {
         a: "Warum bleibst du mitten auf dem Weg stehen und zückst dein Handy?",
         b: "Warte kurz, sonst verscheuche ich diesen seltenen Schmetterling auf dem Lavendel noch.",
-        vi: "Sao tự dưng bạn dừng giữa đường rút điện thoại ra thế? — Đợi xíu kẻo mình làm chú bướm quý trên khóm oải hương kia bay mất.",
+        vi: "Sao tự dưng bạn dừng giữa đường rút điện thoại ra thế? / Đợi xíu kẻo mình làm chú bướm quý trên khóm oải hương kia bay mất.",
         art_s: "Seit wann interessierst du dich eigentlich für _____ Schmetterling da im Garten?",
         art_ans: "den",
-        art_note: "Cụm 'sich interessieren für' luôn đi với Akkusativ -> 'den Schmetterling'.",
+        art_note: "Cụm 'sich interessieren für' luôn đi với Akkusativ, nên dùng 'den Schmetterling'.",
       },
     },
     handschuh: {
       "B1-B2": {
         a: "Mir frieren auf dem Fahrrad langsam die Finger ein, hast du noch Ersatz dabei?",
         b: "Klar, in meiner Manteltasche müsste noch mindestens ein warmer Handschuh stecken.",
-        vi: "Đạp xe nãy giờ tay mình cóng cả rồi, bạn còn mang cái nào dự phòng không? — Có chứ, trong túi áo khoác mình chắc vẫn còn ít nhất một chiếc găng tay ấm.",
+        vi: "Đạp xe nãy giờ tay mình cóng cả rồi, bạn còn mang cái nào dự phòng không? / Có chứ, trong túi áo khoác mình chắc vẫn còn ít nhất một chiếc găng tay ấm.",
         art_s: "Kannst du mir bitte _____ Handschuh dort auf der Bank kurz rüberreichen?",
         art_ans: "den",
-        art_note: "'rüberreichen' đi với Akkusativ; 'der Handschuh' -> 'den Handschuh'.",
+        art_note: "'rüberreichen' đi với Akkusativ; 'der Handschuh' chia thành 'den Handschuh'.",
       },
       "B2-C1": {
         a: "Wieso suchst du denn jetzt noch unter dem Autositz herum? Wir sind eh schon spät dran.",
         b: "Ohne den zweiten Handschuh kann ich bei minus fünf Grad unmöglich losfahren.",
-        vi: "Sao giờ bạn còn lục dưới gầm ghế ô tô thế, tụi mình trễ rồi đấy? — Thiếu chiếc găng tay còn lại thì trời âm năm độ mình không thể chạy xe được.",
+        vi: "Sao giờ bạn còn lục dưới gầm ghế ô tô thế, tụi mình trễ rồi đấy? / Thiếu chiếc găng tay còn lại thì trời âm năm độ mình không thể chạy xe được.",
         art_s: "Mit _____ Handschuh aus Wolle lassen sich die kalten Griffe deutlich besser aushalten.",
         art_ans: "dem",
         art_note: "'mit' luôn đi với Dativ; 'der Handschuh' chia thành 'dem Handschuh'.",
@@ -1486,15 +1487,15 @@ Trả về ĐÚNG 1 JSON object hợp lệ:
       "B1-B2": {
         a: "Warum gehst du im Herbst eigentlich so ungern in große Einkaufszentren?",
         b: "Mir fehlt dort einfach die entspannte Gemütlichkeit, die man in kleinen Läden sofort spürt.",
-        vi: "Sao mùa thu bạn ngại vào các trung tâm thương mại lớn thế? — Ở đó thiếu hẳn sự ấm cúng thư thái mà mình cảm nhận ngay ở các tiệm nhỏ.",
+        vi: "Sao mùa thu bạn ngại vào các trung tâm thương mại lớn thế? / Ở đó thiếu hẳn sự ấm cúng thư thái mà mình cảm nhận ngay ở các tiệm nhỏ.",
         art_s: "Viele Gäste schätzen an diesem Viertel vor allem _____ Gemütlichkeit der alten Cafés.",
         art_ans: "die",
         art_note: "Mọi danh từ đuôi '-keit' là giống cái 'die', Akkusativ giữ nguyên 'die Gemütlichkeit'.",
       },
       "B2-C1": {
         a: "Was macht für dich persönlich eigentlich einen richtig gelungenen Sonntagabend aus?",
-        b: "Gar nicht viel – Hauptsache eine ruhige Gemütlichkeit ohne Termine und ständige Nachrichten.",
-        vi: "Với riêng bạn, điều gì làm nên một tối Chủ nhật trọn vẹn? — Chẳng cần gì nhiều, cốt yếu là sự thư thái ấm áp không lịch hẹn và không tin nhắn liên hồi.",
+        b: "Gar nicht viel, Hauptsache eine ruhige Gemütlichkeit ohne Termine und ständige Nachrichten.",
+        vi: "Với riêng bạn, điều gì làm nên một tối Chủ nhật trọn vẹn? / Chẳng cần gì nhiều, cốt yếu là sự thư thái ấm áp không lịch hẹn và không tin nhắn liên hồi.",
         art_s: "Nach dem stressigen Umzug sehnen wir uns alle nach _____ Gemütlichkeit unseres alten Wohnzimmers.",
         art_ans: "der",
         art_note: "'nach' đi với Dativ; 'die Gemütlichkeit' chuyển thành 'der Gemütlichkeit'.",
@@ -1502,9 +1503,9 @@ Trả về ĐÚNG 1 JSON object hợp lệ:
     },
     fernweh: {
       "B1-B2": {
-        a: "Du schaust dir schon seit zwanzig Minuten Flugverbindungen an – willst du wieder weg?",
+        a: "Du schaust dir schon seit zwanzig Minuten Flugverbindungen an, willst du wieder weg?",
         b: "Ertappt! Sobald die Tage grauer werden, packt mich sofort das Fernweh.",
-        vi: "Bạn ngồi ngắm vé máy bay nãy giờ hai mươi phút rồi đấy, lại muốn đi đâu à? — Bị phát hiện rồi! Hễ trời xám xịt là cơn thèm đi xa lại trỗi dậy ngay.",
+        vi: "Bạn ngồi ngắm vé máy bay nãy giờ hai mươi phút rồi đấy, lại muốn đi đâu à? / Bị phát hiện rồi! Hễ trời xám xịt là cơn thèm đi xa lại trỗi dậy ngay.",
         art_s: "Gegen _____ Fernweh hilft bei mir meistens nur ein spontaner Wochenendtrip.",
         art_ans: "das",
         art_note: "'gegen' luôn đi với Akkusativ; 'das Fernweh' giữ nguyên 'das'.",
@@ -1512,49 +1513,49 @@ Trả về ĐÚNG 1 JSON object hợp lệ:
       "B2-C1": {
         a: "Kaum bist du aus Lissabon zurück, planst du schon das nächste Ziel. Wirst du gar nicht müde?",
         b: "Im Gegenteil, mit jeder Reise wächst mein Fernweh eher noch ein Stück weiter.",
-        vi: "Vừa từ Lisbon về bạn đã lên lịch điểm đến tiếp theo rồi, không thấy mệt à? — Ngược lại ấy chứ, sau mỗi chuyến đi nỗi khao khát phương xa của mình lại lớn thêm một chút.",
+        vi: "Vừa từ Lisbon về bạn đã lên lịch điểm đến tiếp theo rồi, không thấy mệt à? / Ngược lại ấy chứ, sau mỗi chuyến đi nỗi khao khát phương xa của mình lại lớn thêm một chút.",
         art_s: "Trotz _____ Fernweh bleibe ich dieses Jahr erst einmal beruflich hier in Hamburg.",
         art_ans: "dem",
-        art_note: "Trong hội thoại hiện đại, 'trotz' thường đi với Dativ -> 'dem Fernweh'.",
+        art_note: "Trong hội thoại hiện đại, 'trotz' thường đi với Dativ nên dùng 'dem Fernweh'.",
       },
     },
     anfangen: {
       "B1-B2": {
         a: "Meinst du, wir schaffen die Präsentation heute noch rechtzeitig vor Feierabend?",
         b: "Wenn wir jetzt sofort damit anfangen, sind wir bis fünf Uhr locker durch.",
-        vi: "Bạn nghĩ hôm nay tụi mình có làm kịp bài thuyết trình trước giờ tan làm không? — Nếu bắt tay vào làm ngay bây giờ thì năm giờ là xong thoải mái.",
+        vi: "Bạn nghĩ hôm nay tụi mình có làm kịp bài thuyết trình trước giờ tan làm không? / Nếu bắt tay vào làm ngay bây giờ thì năm giờ là xong thoải mái.",
       },
       "B2-C1": {
         a: "Hast du eigentlich eine Ahnung, womit wir bei diesem komplexen Bericht zuerst beginnen sollten?",
         b: "Am besten skizzieren wir zuerst nur die grobe Struktur, bevor wir mit den genauen Zahlen anfangen.",
-        vi: "Bạn có ý tưởng nên bắt đầu báo cáo phức tạp này từ đâu trước không? — Tốt nhất mình phác thảo khung sườn trước khi bắt tay vào phần số liệu chi tiết.",
+        vi: "Bạn có ý tưởng nên bắt đầu báo cáo phức tạp này từ đâu trước không? / Tốt nhất mình phác thảo khung sườn trước khi bắt tay vào phần số liệu chi tiết.",
       },
     },
     fälschlicherweise: {
       "B1-B2": {
         a: "Warum stand auf meiner Rechnung denn plötzlich eine ganz andere Adresse?",
         b: "Tut mir leid, das System hat Ihre Daten fälschlicherweise mit denen eines anderen Kunden verwechselt.",
-        vi: "Sao trên hóa đơn của tôi tự dưng lại ghi một địa chỉ khác hẳn thế? — Xin lỗi anh, hệ thống đã nhầm lẫn ghép sai dữ liệu của anh với một khách hàng khác.",
+        vi: "Sao trên hóa đơn của tôi tự dưng lại ghi một địa chỉ khác hẳn thế? / Xin lỗi anh, hệ thống đã nhầm lẫn ghép sai dữ liệu của anh với một khách hàng khác.",
       },
       "B2-C1": {
         a: "Ich dachte, der Termin wurde schon letzte Woche komplett abgesagt?",
         b: "Das wurde im Rundschreiben fälschlicherweise so formuliert, tatsächlich findet das Treffen ganz regulär statt.",
-        vi: "Tôi tưởng buổi hẹn tuần trước bị hủy hoàn toàn rồi chứ? — Trong thông báo chung đã diễn đạt sai lầm như vậy đấy, thực tế cuộc họp vẫn diễn ra bình thường.",
+        vi: "Tôi tưởng buổi hẹn tuần trước bị hủy hoàn toàn rồi chứ? / Trong thông báo chung đã diễn đạt sai lầm như vậy đấy, thực tế cuộc họp vẫn diễn ra bình thường.",
       },
     },
     frühstück: {
       "B1-B2": {
         a: "Sollen wir vor dem Meeting noch schnell einen Kaffee beim Bäcker mitnehmen?",
         b: "Gern, ich hatte heute früh nämlich noch gar kein richtiges Frühstück.",
-        vi: "Trước cuộc họp tụi mình ghé tiệm bánh mua vội ly cà phê nhé? — Được quá, sáng nay mình cũng chưa kịp ăn sáng đàng hoàng gì cả.",
+        vi: "Trước cuộc họp tụi mình ghé tiệm bánh mua vội ly cà phê nhé? / Được quá, sáng nay mình cũng chưa kịp ăn sáng đàng hoàng gì cả.",
         art_s: "Nach _____ Frühstück fühle ich mich meistens deutlich konzentrierter.",
         art_ans: "dem",
-        art_note: "'nach' luôn đi với Dativ; 'das Frühstück' -> 'dem Frühstück'.",
+        art_note: "'nach' luôn đi với Dativ; 'das Frühstück' chia thành 'dem Frühstück'.",
       },
       "B2-C1": {
         a: "Kommst du heute ausnahmsweise mal mit in die Kantine runter?",
         b: "Lieber später, nach meinem späten Frühstück bin ich ehrlich gesagt noch pappsatt.",
-        vi: "Hôm nay bạn xuống căng-tin ăn cùng tụi mình một bữa nhé? — Để lát nữa đi, sau bữa sáng muộn lúc nãy thú thật mình vẫn no căng.",
+        vi: "Hôm nay bạn xuống căng-tin ăn cùng tụi mình một bữa nhé? / Để lát nữa đi, sau bữa sáng muộn lúc nãy thú thật mình vẫn no căng.",
         art_s: "Ohne _____ Frühstück gehe ich vor einer langen Zugfahrt ungern aus dem Haus.",
         art_ans: "das",
         art_note: "'ohne' đi với Akkusativ; 'das Frühstück' giữ nguyên 'das'.",
@@ -1564,324 +1565,706 @@ Trả về ĐÚNG 1 JSON object hợp lệ:
       "B1-B2": {
         a: "Kommst du von hier aus eigentlich gut allein zum Gleis, oder soll ich dich begleiten?",
         b: "Kein Problem, ich kenne den Bahnhof inzwischen fast im Schlaf.",
-        vi: "Từ đây bạn tự ra sân ga được chứ hay để mình đi cùng? — Không sao đâu, giờ mình rành nhà ga này như lòng bàn tay rồi.",
+        vi: "Từ đây bạn tự ra sân ga được chứ hay để mình đi cùng? / Không sao đâu, giờ mình rành nhà ga này như lòng bàn tay rồi.",
         art_s: "Gegenüber von _____ Bahnhof wartet bereits das Taxi auf uns.",
         art_ans: "dem",
-        art_note: "'gegenüber von' đi với Dativ; 'der Bahnhof' -> 'dem Bahnhof'.",
+        art_note: "'gegenüber von' đi với Dativ; 'der Bahnhof' chia thành 'dem Bahnhof'.",
       },
       "B2-C1": {
         a: "Wegen der Baustelle fahren die Busse heute eine ziemliche Umleitung, oder?",
         b: "Ja, allerdings halten sie jetzt direkt vor dem Haupteingang, sodass du den Bahnhof sogar schneller erreichst.",
-        vi: "Vì công trình nên hôm nay xe buýt chạy vòng khá xa phải không? — Đúng rồi, nhưng giờ xe dừng ngay trước cổng chính nên bạn tới nhà ga còn nhanh hơn nữa.",
+        vi: "Vì công trình nên hôm nay xe buýt chạy vòng khá xa phải không? / Đúng rồi, nhưng giờ xe dừng ngay trước cổng chính nên bạn tới nhà ga còn nhanh hơn nữa.",
         art_s: "Durch _____ Bahnhof zu hetzen, macht mit schwerem Gepäck wirklich keinen Spaß.",
         art_ans: "den",
-        art_note: "'durch' luôn đi với Akkusativ; 'der Bahnhof' -> 'den Bahnhof'.",
+        art_note: "'durch' luôn đi với Akkusativ; 'der Bahnhof' chia thành 'den Bahnhof'.",
       },
     },
     regenschirm: {
       "B1-B2": {
-        a: "Es tröpfelt schon wieder – hast du wenigstens eine Kapuze an deiner Jacke?",
+        a: "Es tröpfelt schon wieder, hast du wenigstens eine Kapuze an deiner Jacke?",
         b: "Noch besser, ich habe mir heute früh extra einen stabilen Regenschirm eingesteckt.",
-        vi: "Trời lại lất phất mưa rồi, ít ra áo khoác bạn có mũ chứ? — Còn hơn thế nữa, sáng nay mình đã cẩn thận nhét sẵn một chiếc ô chắc chắn rồi.",
+        vi: "Trời lại lất phất mưa rồi, ít ra áo khoác bạn có mũ chứ? / Còn hơn thế nữa, sáng nay mình đã cẩn thận nhét sẵn một chiếc ô chắc chắn rồi.",
         art_s: "Vergiss bloß nicht _____ Regenschirm im Restaurant mitzunehmen!",
         art_ans: "den",
-        art_note: "'mitnehmen' lấy tân ngữ Akkusativ; 'der Regenschirm' -> 'den Regenschirm'.",
+        art_note: "'mitnehmen' lấy tân ngữ Akkusativ; 'der Regenschirm' chia thành 'den Regenschirm'.",
       },
       "B2-C1": {
         a: "Warum stellst du deinen Schirm draußen vor der Tür ab statt hier im Flur?",
         b: "Weil ein tropfender Regenschirm sonst innerhalb von Sekunden das ganze Parkett nass macht.",
-        vi: "Sao bạn dựng ô ngoài cửa chứ không mang vào hành lang? — Vì chiếc ô đang nhỏ nước sẽ làm ướt sũng cả sàn gỗ chỉ trong vài giây.",
+        vi: "Sao bạn dựng ô ngoài cửa chứ không mang vào hành lang? / Vì chiếc ô đang nhỏ nước sẽ làm ướt sũng cả sàn gỗ chỉ trong vài giây.",
         art_s: "Mit _____ Regenschirm in der Hand lässt sich die Einkaufstüte kaum noch tragen.",
         art_ans: "dem",
-        art_note: "'mit' đi với Dativ; 'der Regenschirm' -> 'dem Regenschirm'.",
+        art_note: "'mit' đi với Dativ; 'der Regenschirm' chia thành 'dem Regenschirm'.",
+      },
+    },
+    absacken: {
+      "B1-B2": {
+        a: "Warum greifst du denn plötzlich so fest nach der Armlehne im Flugzeug?",
+        b: "Durch das Luftloch könnte die Maschine gleich wieder um ein paar Meter absacken.",
+        vi: "Sao tự dưng bạn bấu chặt tay vịn máy bay thế? / Đi qua vùng nhiễu động máy bay có thể đột ngột tụt xuống vài mét đấy.",
+      },
+      "B2-C1": {
+        a: "Die Mannschaft hat in der ersten Halbzeit stark gespielt, warum liegt sie jetzt zurück?",
+        b: "Nach dem Gegentor ist das ganze Team mental völlig eingebrochen und wirkte kurz vor dem Absacken.",
+        vi: "Hiệp một đội đá hay thế mà sao giờ lại bị dẫn bàn vậy? / Sau bàn thua cả đội xuống tinh thần thấy rõ và có dấu hiệu sa sút hẳn.",
+      },
+    },
+    aufwachen: {
+      "B1-B2": {
+        a: "Du siehst heute Morgen ziemlich müde aus, hast du schlecht geschlafen?",
+        b: "Total! Wegen des Lärms auf der Straße musste ich nachts dreimal aufwachen.",
+        vi: "Sáng nay trông bạn phờ phạc thế, đêm qua ngủ không ngon à? / Kinh khủng luôn! Vì ngoài đường ồn quá nên đêm qua mình tỉnh giấc tới ba lần.",
+      },
+      "B2-C1": {
+        a: "Hast du dir für deinen freien Samstag eigentlich wieder den Wecker gestellt?",
+        b: "Auf keinen Fall, am Wochenende will ich endlich einmal von selbst ohne Wecker aufwachen.",
+        vi: "Thứ Bảy được nghỉ mà bạn vẫn đặt báo thức nữa hả? / Đừng hòng, cuối tuần mình muốn tự tỉnh giấc một bữa không cần chuông báo thức.",
+      },
+    },
+    ausprobieren: {
+      "B1-B2": {
+        a: "Wollen wir heute Abend wieder beim Italiener an der Ecke essen gehen?",
+        b: "Können wir machen, oder wir könnten endlich mal das neue thailändische Restaurant nebenan ausprobieren.",
+        vi: "Tối nay tụi mình lại ra quán Ý ở góc phố ăn nhé? / Cũng được, hoặc tụi mình thử luôn quán Thái mới mở ngay bên cạnh đi.",
+      },
+      "B2-C1": {
+        a: "Bist du sicher, dass die neue Software im Arbeitsalltag wirklich Zeit spart?",
+        b: "Bevor wir für alle Lizenzen kaufen, sollten wir sie erst eine Woche lang im kleinen Team ausprobieren.",
+        vi: "Bạn chắc phần mềm mới đó dùng hằng ngày tiết kiệm thời gian thật chứ? / Trước khi mua bản quyền cho cả công ty thì mình nên dùng thử một tuần trong nhóm nhỏ đã.",
+      },
+    },
+    verstehen: {
+      "B1-B2": {
+        a: "Entschuldigen Sie bitte, können Sie den letzten Satz noch einmal wiederholen?",
+        b: "Gern, hier im Zug ist es ziemlich laut, da kann man einander wirklich kaum verstehen.",
+        vi: "Xin lỗi, anh/chị có thể nhắc lại câu cuối vừa rồi được không? / Được chứ, trên tàu ồn quá nên đúng là rất khó nghe rõ nhau nói gì.",
+      },
+      "B2-C1": {
+        a: "Warum reagiert Lukas seit gestern plötzlich so abweisend auf meinen Vorschlag?",
+        b: "Vielleicht wollte er gar nicht unhöflich sein, sondern konnte deinen Standpunkt im Stress einfach nicht richtig verstehen.",
+        vi: "Sao từ hôm qua Lukas bỗng phản ứng lạnh nhạt với đề xuất của mình thế? / Có khi cậu ấy không cố ý bất lịch sự đâu, chỉ là đang căng thẳng nên chưa hiểu hết góc nhìn của bạn.",
+      },
+    },
+    erklären: {
+      "B1-B2": {
+        a: "Die neuen Regeln für das Parkticket am Automat sind mir irgendwie zu kompliziert.",
+        b: "Kein Problem, komm kurz rüber, ich kann dir das in zwei Minuten ganz einfach erklären.",
+        vi: "Quy định mới ở máy bán vé gửi xe thấy rắc rối sao ấy. / Không sao, qua đây mình giải thích ngắn gọn hai phút là bạn hiểu ngay.",
+      },
+      "B2-C1": {
+        a: "Wie hat die Abteilungsleiterin die überraschende Umstrukturierung denn begründet?",
+        b: "Ehrlich gesagt konnte sie selbst den Mitarbeitern die genauen Gründe kaum schlüssig erklären.",
+        vi: "Trưởng phòng giải trình thế nào về đợt tái cơ cấu bất ngờ này? / Thú thật ngay cả với nhân viên, cô ấy cũng khó giải thích thuyết phục lý do cụ thể.",
+      },
+    },
+    mitnehmen: {
+      "B1-B2": {
+        a: "Fährst du nach dem Sprachkurs direkt mit dem Auto Richtung Hauptbahnhof?",
+        b: "Ja, steig gern ein, ich kann dich problemlos bis vor die Tür mitnehmen.",
+        vi: "Học xong bạn lái xe thẳng về hướng ga trung tâm luôn à? / Ừ, lên xe đi, mình chở bạn tới tận cửa luôn cho tiện.",
+      },
+      "B2-C1": {
+        a: "Brauchen wir für die Besichtigung im Museum eigentlich noch ausgedruckte Tickets?",
+        b: "Digital reicht völlig, aber deinen Personalausweis solltest du zur Sicherheit trotzdem mitnehmen.",
+        vi: "Đi tham quan bảo tàng tụi mình có cần mang vé in giấy không? / Vé điện tử là đủ rồi, nhưng cho chắc thì bạn vẫn nên mang theo căn cước.",
+      },
+    },
+    vergessen: {
+      "B1-B2": {
+        a: "Mist, ich glaube, meine Schlüssel liegen noch drinnen auf der Kommode!",
+        b: "Sag bloß nicht, du hast sie schon wieder vor dem Zuziehen der Tür vergessen.",
+        vi: "Chết rồi, hình như chìa khóa vẫn để trên tủ bên trong nhà! / Đừng nói với mình là bạn lại quên trước khi đóng sập cửa nhé.",
+      },
+      "B2-C1": {
+        a: "Denkst du bitte daran, dem Vermieter heute noch wegen der Heizung zu schreiben?",
+        b: "Ich mache mir direkt eine Notiz ins Handy, sonst werde ich es bis heute Abend bestimmt wieder vergessen.",
+        vi: "Nhớ hôm nay nhắn chủ nhà vụ lò sưởi giúp mình nhé? / Mình ghi chú ngay vào điện thoại đây, không tới tối lại quên khuấy mất.",
+      },
+    },
+    eichhörnchen: {
+      "B1-B2": {
+        a: "Was raschelt denn da so schnell über uns in den Ästen der Eiche?",
+        b: "Schau mal hoch, dort flitzt gerade ein kleines rotes Eichhörnchen mit einer Nuss vorbei.",
+        vi: "Cái gì sột soạt nhanh thế trên cành sồi ngay trên đầu tụi mình vậy? / Ngước lên xem kìa, một chú sóc đỏ nhỏ vừa ôm hạt chạy vụt qua đấy.",
+        art_s: "Im Herbst sieht man _____ Eichhörnchen fast jeden Morgen im Stadtpark.",
+        art_ans: "das",
+        art_note: "Mọi danh từ đuôi '-chen' luôn mang giống trung 'das', Akkusativ giữ nguyên 'das Eichhörnchen'.",
+      },
+      "B2-C1": {
+        a: "Wieso legt dein Hund die Ohren plötzlich so aufmerksam nach vorn?",
+        b: "Weil drüben am Zaun wieder ein flinkes Eichhörnchen den Stamm hochklettert.",
+        vi: "Sao tự dưng con chó nhà bạn dựng tai chăm chú nhìn về phía trước thế? / Vì bên hàng rào lại có một con sóc nhanh thoăn thoắt trèo lên thân cây đấy.",
+        art_s: "Mit _____ Eichhörnchen auf dem Foto hast du den perfekten Schnappschuss erwischt.",
+        art_ans: "dem",
+        art_note: "'mit' đi với Dativ; 'das Eichhörnchen' chuyển thành 'dem Eichhörnchen'.",
+      },
+    },
+    wörterbuch: {
+      "B1-B2": {
+        a: "Weißt du zufällig auf Anhieb, was dieser juristische Begriff im Vertrag bedeutet?",
+        b: "Nicht ganz genau, warte kurz, ich schaue schnell in meinem Wörterbuch nach.",
+        vi: "Bạn có biết ngay thuật ngữ pháp lý này trong hợp đồng nghĩa là gì không? / Không chắc lắm, đợi xíu mình tra nhanh trong từ điển nhé.",
+        art_s: "Ohne _____ Wörterbuch hätte ich den Fachtext gestern kaum verstanden.",
+        art_ans: "das",
+        art_note: "'ohne' đi với Akkusativ; 'das Wörterbuch' giữ nguyên 'das'.",
+      },
+      "B2-C1": {
+        a: "Darf man bei der Prüfung eigentlich irgendwelche Hilfsmittel auf dem Tisch liegen lassen?",
+        b: "Leider nein, selbst ein zweisprachiges Wörterbuch muss während der Klausur in der Tasche bleiben.",
+        vi: "Trong phòng thi có được để tài liệu hỗ trợ gì trên bàn không nhỉ? / Tiếc là không, ngay cả từ điển song ngữ cũng phải cất gọn trong cặp khi thi.",
+        art_s: "In _____ Wörterbuch stehen oft auch typische Beispiele aus der Umgangssprache.",
+        art_ans: "dem",
+        art_note: "'in' chỉ vị trí tĩnh (Wo?) đi với Dativ; 'das Wörterbuch' chia thành 'dem Wörterbuch'.",
+      },
+    },
+    feierabend: {
+      "B1-B2": {
+        a: "Siehst du überhaupt noch auf die Uhr? Es ist gleich halb sieben!",
+        b: "Stimmt, ich schicke nur noch diese eine Mail ab und mache dann endlich Feierabend.",
+        vi: "Bạn có nhìn đồng hồ không đấy, sắp sáu giờ rưỡi rồi! / Ừ nhỉ, mình gửi nốt email này rồi nghỉ tay tan làm thôi.",
+        art_s: "Nach _____ Feierabend treffe ich mich manchmal noch zum Sport.",
+        art_ans: "dem",
+        art_note: "'nach' luôn đi với Dativ; 'der Feierabend' chia thành 'dem Feierabend'.",
+      },
+      "B2-C1": {
+        a: "Können wir die Budgetplanung noch vor dem Wochenende komplett durchrechnen?",
+        b: "Heute wird das wohl nichts mehr, lass uns nach meinem wohlverdienten Feierabend morgen früh weitermachen.",
+        vi: "Tụi mình có tính xong bảng ngân sách trước cuối tuần không? / Hôm nay chắc không kịp nữa đâu, để hết giờ làm nghỉ ngơi rồi sáng mai mình làm tiếp nhé.",
+        art_s: "Ich freue mich schon den ganzen Tag auf _____ Feierabend.",
+        art_ans: "den",
+        art_note: "Cụm 'sich freuen auf' (chờ đón tương lai) đi với Akkusativ nên dùng 'den Feierabend'.",
+      },
+    },
+    wohnung: {
+      "B1-B2": {
+        a: "Und, wie läuft deine Suche nach einem neuen Zuhause in der Stadt?",
+        b: "Langsam wird es besser, morgen Nachmittag besichtige ich eine richtig ruhige Wohnung am Park.",
+        vi: "Việc tìm chỗ ở mới trong thành phố của bạn tiến triển sao rồi? / Đang khá hơn rồi, chiều mai mình đi xem một căn hộ rất yên tĩnh sát công viên.",
+        art_s: "In _____ Wohnung nebenan zieht nächste Woche eine junge Familie ein.",
+        art_ans: "die",
+        art_note: "'einziehen in' (chuyển động vào) đi với Akkusativ; 'die Wohnung' giữ nguyên 'die'.",
+      },
+      "B2-C1": {
+        a: "Warum willst du aus dem Altbau eigentlich wegziehen, die Lage ist doch super?",
+        b: "Die Lage stimmt, aber für zwei Personen wird unsere jetzige Wohnung im Homeoffice einfach zu eng.",
+        vi: "Sao bạn lại muốn chuyển khỏi khu nhà cổ đó, vị trí đẹp thế cơ mà? / Vị trí ổn thật, nhưng làm việc ở nhà cho hai người thì căn hộ hiện tại chật quá rồi.",
+        art_s: "Gegenüber von _____ Wohnung gibt es zum Glück gleich eine kleine Bäckerei.",
+        art_ans: "der",
+        art_note: "'gegenüber von' đi với Dativ; 'die Wohnung' chuyển thành 'der Wohnung'.",
+      },
+    },
+    schlüssel: {
+      "B1-B2": {
+        a: "Warum stehst du denn schon seit fünf Minuten vor der Haustür im Regen?",
+        b: "Ich krame meine ganze Tasche um, weil ich meinen verdammten Schlüssel nicht finde!",
+        vi: "Sao bạn đứng trước cửa nhà dầm mưa năm phút nay thế? / Mình đang lục tung cả túi lên vì tìm không thấy cái chìa khóa đâu cả!",
+        art_s: "Hast du _____ Schlüssel für den Keller wieder an den Haken gehängt?",
+        art_ans: "den",
+        art_note: "'hängen' có tân ngữ Akkusativ; 'der Schlüssel' chia thành 'den Schlüssel'.",
+      },
+      "B2-C1": {
+        a: "Wer sperrt morgens eigentlich das Büro auf, wenn Frau Weber im Urlaub ist?",
+        b: "Sie hat gestern noch schnell den zweiten Schlüssel an unseren Teamleiter übergeben.",
+        vi: "Sáng ai mở cửa văn phòng khi chị Weber đi nghỉ phép vậy? / Hôm qua chị ấy đã kịp giao chiếc chìa khóa dự phòng cho trưởng nhóm rồi.",
+        art_s: "Ohne _____ Schlüssel kommen wir leider nicht durch den Hintereingang.",
+        art_ans: "den",
+        art_note: "'ohne' luôn đi với Akkusativ; 'der Schlüssel' chia thành 'den Schlüssel'.",
+      },
+    },
+    kaffee: {
+      "B1-B2": {
+        a: "Du gähnst ja schon wieder mitten in der Besprechung, alles okay bei dir?",
+        b: "Ja, mir fehlt heute Morgen nur einfach eine richtig starke Tasse Kaffee zum Wachwerden.",
+        vi: "Bạn lại ngáp giữa cuộc họp rồi kìa, ổn không đấy? / Ổn, sáng nay mình chỉ thiếu đúng một ly cà phê thật đậm cho tỉnh ngủ thôi.",
+        art_s: "Magst du _____ Kaffee lieber schwarz oder mit etwas Hafermilch?",
+        art_ans: "den",
+        art_note: "'mögen' lấy tân ngữ Akkusativ; 'der Kaffee' chuyển thành 'den Kaffee'.",
+      },
+      "B2-C1": {
+        a: "Soll ich gleich in der Kaffeeküche auch noch etwas für dich mitbestellen?",
+        b: "Oh ja, bitte einen doppelten Espresso, nach so wenig Schlaf brauche ich dringend starken Kaffee.",
+        vi: "Lát qua quầy pha chế mình gọi giúp bạn luôn gì nhé? / Ôi có chứ, cho mình một ly espresso đôi, ngủ ít quá giờ cần gấp cà phê đậm.",
+        art_s: "Bei _____ Kaffee in Ruhe besprechen wir die Details deutlich entspannter.",
+        art_ans: "dem",
+        art_note: "'bei' luôn đi với Dativ; 'der Kaffee' chia thành 'dem Kaffee'.",
+      },
+    },
+    entscheidung: {
+      "B1-B2": {
+        a: "Hast du das Jobangebot aus München inzwischen schon angenommen oder abgelehnt?",
+        b: "Noch nicht, für eine so große Entscheidung brauche ich noch zwei Tage Bedenkzeit.",
+        vi: "Bạn đã nhận hay từ chối lời mời làm việc ở Munich chưa? / Chưa đâu, với một quyết định lớn như vậy mình cần thêm hai ngày suy nghĩ đã.",
+        art_s: "Nach _____ Entscheidung fühlte ich mich sofort viel ruhiger.",
+        art_ans: "der",
+        art_note: "'nach' đi với Dativ; danh từ đuôi '-ung' mang giống 'die', chia thành 'der Entscheidung'.",
+      },
+      "B2-C1": {
+        a: "Meinst du wirklich, dein Bruder zieht den Umzug ins Ausland jetzt komplett durch?",
+        b: "Ja, er wirkt erstaunlich gelassen und steht voll hinter seiner Entscheidung.",
+        vi: "Bạn nghĩ em trai bạn sẽ quyết tâm chuyển ra nước ngoài sống hẳn thật à? / Ừ, cậu ấy điềm tĩnh đến bất ngờ và hoàn toàn kiên định với quyết định của mình.",
+        art_s: "Ohne _____ Entscheidung des Vorstands dürfen wir den Vertrag noch nicht unterschreiben.",
+        art_ans: "die",
+        art_note: "'ohne' đi với Akkusativ; 'die Entscheidung' giữ nguyên 'die'.",
+      },
+    },
+    geduld: {
+      "B1-B2": {
+        a: "Du übst jetzt schon seit drei Wochen jeden Tag Aussprache, verlierst du nicht manchmal die Lust?",
+        b: "Manchmal schon, aber bei Fremdsprachen braucht man am Anfang einfach viel Geduld.",
+        vi: "Bạn luyện phát âm mỗi ngày ba tuần nay rồi, có lúc nào thấy nản không? / Đôi khi cũng có, nhưng học ngoại ngữ lúc đầu đúng là cần rất nhiều kiên nhẫn.",
+        art_s: "Ohne _____ Geduld kommt man im dichten Feierabendverkehr kaum ruhig an.",
+        art_ans: "die",
+        art_note: "'ohne' đi với Akkusativ; 'die Geduld' giữ nguyên 'die'.",
+      },
+      "B2-C1": {
+        a: "Wie schaffst du es eigentlich, den ganzen Nachmittag so komplizierte Kundenanfragen zu beantworten?",
+        b: "Irgendwann lernt man, dass Hektik nichts bringt und am Ende nur echte Geduld weiterhilft.",
+        vi: "Làm sao cả buổi chiều bạn trả lời hàng loạt thắc mắc hóc búa của khách được hay vậy? / Rồi cũng quen thôi, vội vàng chẳng giải quyết được gì mà cuối cùng chỉ có sự kiên nhẫn thật sự mới hiệu quả.",
+        art_s: "Mit _____ Geduld einer erfahrenen Lehrerin erklärte sie denselben Schritt noch einmal.",
+        art_ans: "der",
+        art_note: "'mit' đi với Dativ; 'die Geduld' chia thành 'der Geduld'.",
+      },
+    },
+    überraschung: {
+      "B1-B2": {
+        a: "Warum versteckst du denn den Blumenstrauß so schnell hinter deinem Rücken?",
+        b: "Psst, meine Schwester kommt gleich rein und das soll eine kleine Überraschung werden!",
+        vi: "Sao bạn giấu vội bó hoa ra sau lưng thế? / Suỵt, em gái mình sắp vào rồi và đây là một bất ngờ nhỏ đấy!",
+        art_s: "Über _____ Überraschung am Geburtstag hat sie sich riesig gefreut.",
+        art_ans: "die",
+        art_note: "'sich freuen über' đi với Akkusativ; 'die Überraschung' giữ nguyên 'die'.",
+      },
+      "B2-C1": {
+        a: "Hat Paul überhaupt geahnt, dass alle alten Studienfreunde heute Abend vorbeikommen?",
+        b: "Keine Spur, die gelungene Überraschung hat ihm für einen Moment komplett die Sprache verschlagen.",
+        vi: "Paul có nghi ngờ chút nào chuyện bạn đại học cũ tới đông đủ tối nay không? / Không hề, màn bất ngờ thành công tới mức khiến cậu ấy đứng hình luôn vài giây.",
+        art_s: "Nach _____ Überraschung im Garten saßen alle noch stundenlang zusammen.",
+        art_ans: "der",
+        art_note: "'nach' đi với Dativ; 'die Überraschung' chia thành 'der Überraschung'.",
+      },
+    },
+    vorbereiten: {
+      "B1-B2": {
+        a: "Warum gehst du heute gar nicht mit in die Pause runter?",
+        b: "Ich muss noch schnell ein paar Fragen für das Kundengespräch um elf vorbereiten.",
+        vi: "Sao hôm nay bạn không xuống nghỉ giải lao cùng mọi người? / Mình còn phải chuẩn bị nhanh vài câu hỏi cho buổi trao đổi khách hàng lúc 11 giờ.",
+      },
+      "B2-C1": {
+        a: "Wirklich beeindruckend, wie souverän du eben auf die kritischen Rückfragen reagiert hast!",
+        b: "Danke, ich habe mich gestern Abend aber auch fast drei Stunden gründlich auf diesen Termin vorbereiten müssen.",
+        vi: "Ấn tượng thật đấy, lúc nãy bạn xử lý mấy câu hỏi hóc búa tự tin quá! / Cảm ơn nhé, tối qua mình cũng phải chuẩn bị kỹ gần ba tiếng cho buổi hẹn này đấy.",
+      },
+    },
+    entscheiden: {
+      "B1-B2": {
+        a: "Fährst du im August jetzt wirklich nach Norwegen oder doch lieber nach Italien?",
+        b: "Ehrlich gesagt kann ich mich zwischen beiden Zielen noch immer nicht richtig entscheiden.",
+        vi: "Tháng Tám này rốt cuộc bạn đi Na Uy hay vẫn thích đi Ý hơn? / Thú thật tới giờ mình vẫn chưa chốt dứt khoát được giữa hai điểm đến đó.",
+      },
+      "B2-C1": {
+        a: "Warum zögert die Geschäftsführung beim neuen Standort eigentlich schon seit Wochen?",
+        b: "Weil mehrere Verträge gleichzeitig auslaufen und man sich erst nach der Budgetprüfung final entscheiden will.",
+        vi: "Sao ban giám đốc chần chừ vụ địa điểm mới mấy tuần nay vậy? / Vì nhiều hợp đồng hết hạn cùng lúc nên họ muốn kiểm toán ngân sách xong mới quyết định dứt điểm.",
+      },
+    },
+    empfehlen: {
+      "B1-B2": {
+        a: "Ich bin neu hier in der Gegend und suche einen guten Zahnarzt, hast du einen Tipp?",
+        b: "Klar, die Praxis direkt am Marktplatz kann ich dir aus eigener Erfahrung wirklich empfehlen.",
+        vi: "Mình mới chuyển tới khu này đang tìm nha sĩ tốt, bạn biết chỗ nào không? / Có chứ, phòng khám ngay quảng trường chợ mình từng đi rồi, cực kỳ đáng tin cậy.",
+      },
+      "B2-C1": {
+        a: "Welches Lehrbuch nutzt ihr im C1-Kurs eigentlich für idiomatische Redewendungen?",
+        b: "Unser Dozent meinte, er könne für den Alltag vor allem aktuelle Hörbücher und Podcasts empfehlen.",
+        vi: "Ở lớp C1 mọi người dùng giáo trình nào cho thành ngữ giao tiếp thế? / Thầy tụi mình bảo để nói tự nhiên hằng ngày thì thầy đặc biệt khuyên nghe sách nói và podcast thời sự.",
+      },
+    },
+    einkaufen: {
+      "B1-B2": {
+        a: "Wir bekommen heute Abend spontan Besuch, haben wir überhaupt noch genug Getränke im Haus?",
+        b: "Gute Frage, dann fahre ich nach der Arbeit lieber noch schnell im Supermarkt einkaufen.",
+        vi: "Tối nay đột xuất có khách tới chơi, ở nhà còn đủ đồ uống không nhỉ? / Hỏi chuẩn đấy, vậy tan làm mình chạy qua siêu thị mua sắm nhanh một lượt.",
+      },
+      "B2-C1": {
+        a: "Warum gehst du samstags eigentlich schon um sieben Uhr morgens auf den Wochenmarkt?",
+        b: "Weil man vor dem großen Andrang ganz entspannt und ohne Warteschlangen einkaufen kann.",
+        vi: "Sao thứ Bảy nào mới bảy giờ sáng bạn đã ra chợ phiên rồi thế? / Vì đi trước giờ đông đúc thì mua sắm thoải mái mà chẳng phải xếp hàng chờ lâu.",
+      },
+    },
+    aufstehen: {
+      "B1-B2": {
+        a: "Wie schaffst du es bloß, im Winter bei Dunkelheit schon um sechs Uhr fit zu sein?",
+        b: "Ganz ehrlich: Leicht fällt es mir nie, aber wegen der Frühschicht muss ich pünktlich aufstehen.",
+        vi: "Làm sao mùa đông trời tối om sáu giờ sáng bạn đã tỉnh táo được hay vậy? / Thú thật chưa bao giờ thấy dễ cả, nhưng vì ca sáng nên vẫn phải dậy đúng giờ thôi.",
+      },
+      "B2-C1": {
+        a: "Sollen wir morgen schon mit dem ersten Regionalzug um halb sieben losfahren?",
+        b: "Uff, dann muss ich ja spätestens um fünf aufstehen, aber für den Ausflug in die Berge lohnt es sich.",
+        vi: "Mai tụi mình bắt chuyến tàu vùng đầu tiên lúc 6 rưỡi sáng luôn nhé? / Ôi thế muộn nhất năm giờ mình phải dậy rồi, nhưng đi leo núi thì đáng lắm.",
       },
     },
   };
 
-  const QUIZ_DYNAMIC_DIALOGUES = {
-    place: {
-      "B1-B2": [
-        {
-          a: "Sag mal, kennst du dich hier im Viertel ein bisschen aus?",
-          b: "Klar! Wenn du die Straße bis zur Kreuzung gehst, siehst du {akk} sofort auf der linken Seite.",
-          vi: "Này, bạn có rành khu phố này không? — Rành chứ! Bạn đi hết đường tới ngã tư là thấy {vi} ngay bên trái.",
-          art_s: "Nach der Arbeit gehe ich heute noch kurz zu _____ {word}.",
-          art_case: "dat",
-        },
-        {
-          a: "Treffen wir uns um halb vier, oder bist du dann noch unterwegs?",
-          b: "Um halb vier passt perfekt, ich muss vorher nur kurz an {dat} vorbei.",
-          vi: "Ba giờ rưỡi gặp nhé hay lúc đó bạn vẫn đang chạy ngoài đường? — Ba giờ rưỡi chuẩn luôn, trước đó mình chỉ ghé ngang qua {vi} chút thôi.",
-          art_s: "Direkt gegenüber von _____ {word} gibt es eine neue Haltestelle.",
-          art_case: "dat",
-        },
-      ],
-      "B2-C1": [
-        {
-          a: "Wieso kommst du denn aus dieser Richtung? Der direkte Weg wäre doch viel kürzer gewesen.",
-          b: "Stimmt, aber ich wollte wegen der Erledigung ohnehin {akk} ansteuern und habe beides verbunden.",
-          vi: "Sao bạn lại đi từ hướng này tới, đường thẳng chẳng ngắn hơn nhiều sao? — Đúng, nhưng đằng nào mình cũng phải ghé {vi} giải quyết việc nên tiện đi luôn một vòng.",
-          art_s: "Ohne _____ {word} in Laufweite wäre das Viertel für mich deutlich weniger attraktiv.",
-          art_case: "akk",
-        },
-      ],
-    },
-    object: {
-      "B1-B2": [
-        {
-          a: "Hast du alles für unterwegs eingepackt, bevor wir die Wohnung abschließen?",
-          b: "Moment, ich muss nur noch schnell {akk} vom Schreibtisch holen, dann können wir los.",
-          vi: "Bạn dọn đủ đồ mang đi chưa trước khi khóa cửa? — Chờ chút, mình lấy nhanh {vi} trên bàn làm việc nữa là đi được ngay.",
-          art_s: "Kannst du mir bitte _____ {word} aus der Tasche reichen?",
-          art_case: "akk",
-        },
-      ],
-      "B2-C1": [
-        {
-          a: "Lohnt sich die Neuanschaffung eigentlich wirklich, oder tut es das alte Modell noch?",
-          b: "Ehrlich gesagt macht {nom} im Alltag so einen spürbaren Unterschied, dass ich nicht mehr darauf verzichten möchte.",
-          vi: "Mua món mới có thật sự đáng tiền không hay dùng cái cũ vẫn ổn? — Thú thật thì {vi} tạo ra khác biệt rõ rệt hằng ngày khiến mình không nỡ thiếu nữa.",
-          art_s: "Ohne _____ {word} wäre diese Aufgabe heute kaum in einer Stunde zu schaffen.",
-          art_case: "akk",
-        },
-      ],
-    },
-    food: {
-      "B1-B2": [
-        {
-          a: "Soll ich auf dem Rückweg vom Markt noch irgendetwas Bestimmtes mitbringen?",
-          b: "Oh ja, bring doch bitte {akk_indef} mit, darauf habe ich heute richtig Lust.",
-          vi: "Lúc từ chợ về mình có cần mua thêm món gì đặc biệt không? — Ồ có chứ, mua hộ mình {vi} nhé, hôm nay tự dưng thèm quá.",
-          art_s: "Für _____ {word} zahle ich in diesem kleinen Laden gern etwas mehr.",
-          art_case: "akk",
-        },
-      ],
-      "B2-C1": [
-        {
-          a: "Warst du von der neuen Karte in dem Bistro eigentlich genauso begeistert wie ich?",
-          b: "Absolut! Vor allem {nom} war handwerklich so gut gemacht, dass man direkt merkt, wie frisch alles ist.",
-          vi: "Bạn có ấn tượng với thực đơn mới ở quán ăn nhỏ đó giống mình không? — Chuẩn luôn! Đặc biệt món {vi} làm khéo tới mức ăn vào biết ngay nguyên liệu tươi ngon thế nào.",
-          art_s: "Nach _____ {word} brauchen wir ehrlich gesagt keinen Nachtisch mehr.",
-          art_case: "dat",
-        },
-      ],
-    },
-    nature_animal: {
-      "B1-B2": [
-        {
-          a: "Hast du gesehen, wie ruhig es heute draußen im Park geworden ist?",
-          b: "Ja, schau mal – direkt dort drüben entdeckt man sogar {akk_indef} aus nächster Nähe.",
-          vi: "Bạn thấy hôm nay ngoài công viên yên bình hẳn không? — Ừ, nhìn kìa, ngay đằng kia còn thấy cả {vi} ở khoảng cách rất gần nữa.",
-          art_s: "Schau mal, hast du _____ {word} dort hinter dem Zaun gesehen?",
-          art_case: "akk",
-        },
-      ],
-      "B2-C1": [
-        {
-          a: "Wieso bleibst du auf unserer Wanderung denn schon wieder so abrupt stehen?",
-          b: "Leise! Wenn wir uns kaum bewegen, können wir {akk} noch eine Weile ungestört beobachten.",
-          vi: "Sao đang leo núi mà bạn lại dừng phắt lại thế? — Suỵt, khẽ thôi! Nếu mình đứng yên thì sẽ ngắm được {vi} thêm một lúc nữa mà không làm động.",
-          art_s: "Gegenüber von _____ {word} saß noch ein zweites Tier im Gras.",
-          art_case: "dat",
-        },
-      ],
-    },
-    person: {
-      "B1-B2": [
-        {
-          a: "Mit wem hast du vorhin vor dem Eingang denn so angeregt gesprochen?",
-          b: "Das war {nom_indef} aus unserer Straße – wir wollten uns nächste Woche mal auf einen Kaffee treffen.",
-          vi: "Lúc nãy bạn nói chuyện rôm rả với ai trước cổng thế? — Là {vi} ở cùng phố tụi mình đấy, tuần sau định hẹn nhau đi cà phê.",
-          art_s: "Mit _____ {word} kann man sich wirklich über alles unterhalten.",
-          art_case: "dat",
-        },
-      ],
-      "B2-C1": [
-        {
-          a: "Wer hat dir bei diesem komplizierten Antrag eigentlich so schnell weitergeholfen?",
-          b: "Zum Glück hatte ich gestern noch ein kurzes Gespräch mit {dat_indef}, sonst säße ich jetzt noch dran.",
-          vi: "Ai đã giúp bạn xử lý nhanh bộ hồ sơ rắc rối đó thế? — May mà hôm qua mình kịp trao đổi ngắn với {vi}, không thì giờ vẫn còn đang loay hoay.",
-          art_s: "Für _____ {word} war diese Lösung überhaupt kein Problem.",
-          art_case: "akk",
-        },
-      ],
-    },
-    feeling_abstract: {
-      "B1-B2": [
-        {
-          a: "Wie schaffst du es eigentlich, bei so viel Stress im Job trotzdem ruhig zu bleiben?",
-          b: "Ganz ehrlich: Ohne {akk_indef} würde mir in solchen Wochen schnell die Kraft ausgehen.",
-          vi: "Làm sao giữa áp lực công việc thế mà bạn vẫn giữ được bình tĩnh hay vậy? — Thật lòng mà nói, nếu thiếu {vi} thì những tuần như thế mình cũng nhanh kiệt sức lắm.",
-          art_s: "Mit _____ {word} erreicht man langfristig deutlich mehr als mit Hektik.",
-          art_case: "dat",
-        },
-      ],
-      "B2-C1": [
-        {
-          a: "Bereust du im Nachhinein eigentlich, dass du damals das Angebot angenommen hast?",
-          b: "Keineswegs – im Gegenteil, {nom} hat mir gezeigt, worauf es mir langfristig wirklich ankommt.",
-          vi: "Nghĩ lại bạn có hối hận vì hồi đó đã nhận lời đề nghị không? — Không hề, ngược lại {vi} đã giúp mình hiểu về lâu dài điều gì mới thực sự quan trọng.",
-          art_s: "Ohne _____ {word} lässt sich ein so großes Projekt kaum sauber zu Ende bringen.",
-          art_case: "akk",
-        },
-      ],
-    },
-    time_event: {
-      "B1-B2": [
-        {
-          a: "Hast du für die nächsten Tage eigentlich schon irgendwelche festen Pläne gemacht?",
-          b: "Bisher nur für {akk}, da kommen abends ein paar Freunde vorbei.",
-          vi: "Mấy ngày tới bạn đã có kế hoạch gì cố định chưa? — Hiện mới có lịch cho {vi} thôi, tối hôm đó mấy người bạn sẽ ghé chơi.",
-          art_s: "Nach _____ {word} starten wir wieder mit frischem Kopf.",
-          art_case: "dat",
-        },
-      ],
-      "B2-C1": [
-        {
-          a: "Meinst du, wir bekommen vor dem Termin überhaupt noch alle Unterlagen zusammen?",
-          b: "Wenn wir {akk} konsequent freihalten, dürfte das zeitlich gerade noch hinhauen.",
-          vi: "Bạn nghĩ tụi mình có gom kịp toàn bộ giấy tờ trước hạn không? — Nếu dứt khoát dành riêng {vi} ra xử lý thì chắc vẫn vừa kịp thời gian.",
-          art_s: "Seit _____ {word} hat sich in unserem Team vieles eingespielt.",
-          art_case: "dat",
-        },
-      ],
-    },
-    generic_noun: {
-      "B1-B2": [
-        {
-          a: "Worum ging es in der Besprechung heute Morgen denn eigentlich genau?",
-          b: "Hauptsächlich um {akk} – wir müssen da bis Freitag eine klare Lösung finden.",
-          vi: "Cuộc họp sáng nay rốt cuộc bàn về chuyện gì thế? — Chủ yếu xoay quanh {vi}, từ giờ tới thứ Sáu tụi mình phải chốt phương án rõ ràng.",
-          art_s: "Für _____ {word} brauchen wir noch ein paar konkrete Beispiele.",
-          art_case: "akk",
-        },
-      ],
-      "B2-C1": [
-        {
-          a: "Warum legst du bei diesem Punkt denn so viel Wert auf Genauigkeit?",
-          b: "Weil {nom} am Ende oft darüber entscheidet, ob ein Gespräch professionell wirkt oder nicht.",
-          vi: "Sao ở chi tiết này bạn lại yêu cầu chính xác cao thế? — Vì {vi} thường quyết định cuộc trao đổi trông có chuyên nghiệp hay không.",
-          art_s: "Mit _____ {word} allein ist das Thema natürlich noch nicht erledigt.",
-          art_case: "dat",
-        },
-      ],
-    },
-    action: {
-      "B1-B2": [
-        {
-          a: "Kommst du heute Abend noch kurz mit rüber, oder hast du noch etwas vor?",
-          b: "Ich würde gern mitkommen, aber ich muss vorher unbedingt noch {word}.",
-          vi: "Tối nay bạn có ghé sang chút không hay vẫn còn việc? — Mình cũng muốn đi lắm, nhưng trước đó nhất định phải {vi} đã.",
-        },
-      ],
-      "B2-C1": [
-        {
-          a: "Meinst du, wir können das Thema heute endlich abschließen?",
-          b: "Noch nicht ganz – bevor wir das abhaken, sollten wir noch einmal in Ruhe {word}.",
-          vi: "Bạn nghĩ hôm nay mình chốt xong vấn đề này được chưa? — Chưa hẳn đâu, trước khi khép lại thì tụi mình nên bình tĩnh {vi} thêm một lượt nữa.",
-        },
-      ],
-    },
-    adjective: {
-      "B1-B2": [
-        {
-          a: "Und, wie war dein erster Eindruck von dem neuen Team?",
-          b: "Ehrlich gesagt war die Atmosphäre vom ersten Moment an erstaunlich {word_lower}.",
-          vi: "Thế ấn tượng đầu tiên của bạn về nhóm mới ra sao? — Thật lòng mà nói, bầu không khí ngay từ phút đầu đã {vi} đến bất ngờ.",
-        },
-      ],
-      "B2-C1": [
-        {
-          a: "Lohnt sich der Aufwand für so ein kleines Detail denn wirklich?",
-          b: "Auf jeden Fall! Gerade solche Kleinigkeiten machen das Ergebnis am Ende erst richtig {word_lower}.",
-          vi: "Bỏ công cho một chi tiết nhỏ như thế có đáng không? — Đáng chứ! Chính những chi tiết nhỏ vậy mới làm kết quả cuối cùng trở nên thật sự {vi}.",
-        },
-      ],
-    },
-    adverb: {
-      "B1-B2": [
-        {
-          a: "Hattet ihr wegen des Staus denn noch größere Probleme auf dem Weg?",
-          b: "Zuerst sah es knapp aus, aber {word_lower} hat am Ende alles reibungslos geklappt.",
-          vi: "Vì kẹt xe nên trên đường đi tụi bạn có gặp trục trặc lớn nào không? — Ban đầu tưởng suýt trễ, nhưng {vi} cuối cùng mọi chuyện vẫn êm xuôi.",
-        },
-      ],
-      "B2-C1": [
-        {
-          a: "Wie hast du auf die kurzfristige Änderung eigentlich reagiert?",
-          b: "{word_cap} bin ich erst einmal ruhig geblieben und habe die nächsten Schritte sortiert.",
-          vi: "Bạn đã phản ứng thế nào trước thay đổi gấp đó? — {vi_cap}, trước hết mình giữ bình tĩnh rồi sắp xếp lại từng bước tiếp theo.",
-        },
-      ],
-    },
-  };
+  const QUIZ_UNIVERSAL_ARTICLE_FRAMES = [
+    ["Wir sprechen heute im Kurs über _____ {word}.", "akk"],
+    ["Hast du schon einmal von _____ {word} gehört?", "dat"],
+    ["In dem kurzen Artikel geht es um _____ {word}.", "akk"],
+    ["Nach dem Gespräch habe ich noch lange an _____ {word} gedacht.", "akk"],
+    ["Ich habe mir gestern eine kurze Notiz zu _____ {word} gemacht.", "dat"],
+  ];
 
-  function buildQuizDialogueItem(w, level) {
-    const word = String(w.word || "").trim();
-    const article = String(w.article || "").trim();
-    const viGloss = cleanViMeaning(w.meaning_vi);
-    const viCap = viGloss ? viGloss[0].toUpperCase() + viGloss.slice(1) : viGloss;
-    const lvl = level === "B2-C1" ? "B2-C1" : "B1-B2";
+  const QUIZ_BAD_SUBSTRINGS = [
+    "sexuell",
+    "porn",
+    "nazi",
+    "hitler",
+    "töten",
+    "ermord",
+    "selbstmord",
+    "drogen",
+    "vergewaltig",
+  ];
 
-    const bankEntry = QUIZ_DIALOGUE_BANK[word.toLowerCase()]?.[lvl];
-    let speakerA = "";
-    let speakerBFull = "";
-    let translationVi = "";
-    let artSentence = "";
-    let artAns = "";
-    let artNote = "";
-
-    if (bankEntry) {
-      speakerA = bankEntry.a;
-      speakerBFull = bankEntry.b;
-      translationVi = bankEntry.vi;
-      artSentence = bankEntry.art_s || "";
-      artAns = bankEntry.art_ans || "";
-      artNote = bankEntry.art_note || "";
-    } else {
-      const [, cat] = classifyStoryWord(w);
-      const pool = QUIZ_DYNAMIC_DIALOGUES[cat] || QUIZ_DYNAMIC_DIALOGUES.generic_noun;
-      const lvlPool = pool[lvl] || pool["B1-B2"];
-      const tpl = lvlPool[Math.floor(Math.random() * lvlPool.length)];
-      const tokens = {
-        word,
-        word_lower: word.toLowerCase(),
-        word_cap: word ? word[0].toUpperCase() + word.slice(1) : word,
-        nom: declineNoun(article, word, "nom", true),
-        akk: declineNoun(article, word, "akk", true),
-        dat: declineNoun(article, word, "dat", true),
-        nom_indef: declineNoun(article, word, "nom", false),
-        akk_indef: declineNoun(article, word, "akk", false),
-        dat_indef: declineNoun(article, word, "dat", false),
-      };
-      speakerA = tpl.a;
-      speakerBFull = tpl.b.replace(/\{(\w+)\}/g, (_, k) => tokens[k] ?? "");
-      translationVi = tpl.vi.replace(/\{(\w+)\}/g, (_, k) => (k === "vi_cap" ? viCap : viGloss));
-      if (tpl.art_s && ["der", "die", "das"].includes(article)) {
-        artSentence = tpl.art_s.replace(/\{word\}/g, word);
-        const kase = tpl.art_case || "nom";
-        artAns = declineNoun(article, word, kase, true).split(" ")[0];
-        const caseLabel = { nom: "Nominativ", akk: "Akkusativ", dat: "Dativ", gen: "Genitiv" }[kase] || kase;
-        artNote = `Danh từ '${article} ${word}' ở cách ${caseLabel} dùng mạo từ '${artAns}'.`;
+  function textOverlapsSavedExamples(candidate, savedExamples) {
+    const normCand = String(candidate || "").trim().toLowerCase().replace(/\s+/g, " ");
+    if (!normCand) return true;
+    const candTokens = new Set(normCand.match(/[a-zäöüß]+/g) || []);
+    for (const ex of savedExamples) {
+      if (normCand.includes(ex) || ex.includes(normCand)) return true;
+      const exTokens = new Set(ex.match(/[a-zäöüß]+/g) || []);
+      if (candTokens.size >= 4 && exTokens.size >= 4) {
+        let shared = 0;
+        for (const t of candTokens) if (exTokens.has(t)) shared += 1;
+        if (shared / Math.max(candTokens.size, exTokens.size) >= 0.72) return true;
       }
     }
+    return false;
+  }
 
+  function isCleanQuizSentence(sentence, savedExamples) {
+    const s = String(sentence || "").trim();
+    if (s.length < 22 || s.length > 155) return false;
+    if (/[„“»«]/.test(s)) return false;
+    const low = s.toLowerCase();
+    if (QUIZ_BAD_SUBSTRINGS.some((bad) => low.includes(bad))) return false;
+    if (/\b(daß|muß|mußte|wußte)\b/.test(low)) return false;
+    if (/\b1[789]\d{2}\b/.test(low)) return false;
+    if (textOverlapsSavedExamples(s, savedExamples)) return false;
+    return true;
+  }
+
+  async function fetchTatoebaSentences(word) {
+    const q = String(word || "").trim();
+    if (!q || q.includes(" ")) return [];
+    const url = `https://api.tatoeba.org/unstable/sentences?lang=deu&q=${encodeURIComponent(q)}&word_count=6-20&sort=relevance&limit=10`;
+    const data = await fetchJsonWithTimeout(url, {}, 4000);
+    if (!data || !Array.isArray(data.data)) return [];
+    const out = [];
+    for (const item of data.data) {
+      const txt = String(item?.text || "").trim().replace(/\s+/g, " ");
+      if (txt) out.push({ sentence_de: txt, span: "" });
+    }
+    return out;
+  }
+
+  async function fetchWiktionaryQuizSentences(word) {
+    const q = String(word || "").trim();
+    if (!q || q.includes(" ")) return [];
+    const cands = [q];
+    if (q[0] === q[0].toLowerCase()) cands.push(q[0].toUpperCase() + q.slice(1));
+    else if (q[0] === q[0].toUpperCase()) cands.push(q.toLowerCase());
+    const url = `https://de.wiktionary.org/w/api.php?action=query&prop=revisions&rvprop=content&rvslots=main&redirects=1&titles=${encodeURIComponent(Array.from(new Set(cands)).join("|"))}&format=json&origin=*`;
+    const data = await fetchJsonWithTimeout(url, {}, 4000);
+    if (!data?.query?.pages) return [];
+    const out = [];
+    for (const [pid, page] of Object.entries(data.query.pages)) {
+      if (String(pid) === "-1") continue;
+      const rev = page.revisions?.[0];
+      const wikitext = rev?.slots?.main?.["*"] || rev?.["*"] || "";
+      const startIdx = wikitext.indexOf("{{Sprache|Deutsch}}");
+      if (startIdx === -1) continue;
+      const sec = wikitext.slice(startIdx);
+      const exMatch = sec.match(/\{\{Beispiele\}\}\s*\n([\s\S]*?)(?:\n\{\{|$)/);
+      if (!exMatch) continue;
+      for (const line of exMatch[1].split("\n")) {
+        const tr = line.trim();
+        if (!tr.startsWith(":") || tr.includes("Beispiele fehlen")) continue;
+        let raw = tr
+          .replace(/^:\[\d+[a-z]?\]\s*/, "")
+          .replace(/<ref[^>]*>[\s\S]*?<\/ref>/g, "")
+          .replace(/<ref[^/]*\/>/g, "")
+          .replace(/\[\[[^\]|]+\|([^\]]+)\]\]/g, "$1")
+          .replace(/\[\[([^\]]+)\]\]/g, "$1")
+          .replace(/\{\{[^}]*\}\}/g, "");
+        const italics = Array.from(raw.matchAll(/''([^']+)''/g))
+          .map((m) => m[1].trim().replace(/^[ .,:;!?"]|[ .,:;!?"]$/g, ""))
+          .filter(Boolean);
+        const cleaned = raw.replace(/'''|''/g, "").replace(/\s+/g, " ").trim();
+        if (!cleaned) continue;
+        const span = italics.length === 1 && !italics[0].includes(" ") ? italics[0] : "";
+        out.push({ sentence_de: cleaned, span });
+      }
+    }
+    return out;
+  }
+
+  function selectBestCorpusSentence(w, candidates) {
+    const word = String(w.word || "").trim();
+    if (!word || word.includes(" ")) return null;
+    const savedExamples = (w.examples || [])
+      .map((ex) => String(ex?.de || "").trim().toLowerCase().replace(/\s+/g, " "))
+      .filter(Boolean);
+    const isNoun = ["der", "die", "das"].includes(w.article);
+    const wLower = word.toLowerCase();
+    const stem = wLower.length > 5 && /(en|er)$/.test(wLower) ? wLower.slice(0, -2) : wLower;
+    const escWord = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const exactRe = new RegExp(`(?<![A-Za-zÄÖÜäöüß])${escWord}(?![A-Za-zÄÖÜäöüß])`, "i");
+
+    let bestScore = -1;
+    let bestItem = null;
+
+    for (const cand of candidates) {
+      const sent = String(cand.sentence_de || "").trim();
+      if (!isCleanQuizSentence(sent, savedExamples)) continue;
+      let matchedForm = "";
+      let isInflected = false;
+      let score = 0;
+
+      const mExact = sent.match(exactRe);
+      if (mExact) {
+        matchedForm = mExact[0];
+        score = isNoun && matchedForm[0] === matchedForm[0].toUpperCase() ? 110 : 100;
+      } else {
+        const span = String(cand.span || "").trim();
+        if (span && !span.includes(" ")) {
+          const escSpan = span.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          if (new RegExp(`(?<![A-Za-zÄÖÜäöüß])${escSpan}(?![A-Za-zÄÖÜäöüß])`).test(sent)) {
+            matchedForm = span;
+            isInflected = true;
+            score = 65;
+          }
+        }
+        if (!matchedForm && stem.length >= 4) {
+          const escStem = stem.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          const infRe = new RegExp(`(?<![A-Za-zÄÖÜäöüß])${escStem}[a-zäöüß]{0,4}(?![A-Za-zÄÖÜäöüß])`, "i");
+          const mInf = sent.match(infRe);
+          if (mInf) {
+            matchedForm = mInf[0];
+            isInflected = matchedForm.toLowerCase() !== wLower;
+            score = isInflected ? 50 : 95;
+          }
+        }
+      }
+      if (!matchedForm) continue;
+      if (sent.length >= 35 && sent.length <= 110) score += 15;
+      if (sent.includes("?") || sent.includes("!")) score += 5;
+
+      if (score > bestScore) {
+        const escMatched = matchedForm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const blankPat = new RegExp(`(?<![A-Za-zÄÖÜäöüß])${escMatched}(?![A-Za-zÄÖÜäöüß])`);
+        const blanked = sent.replace(blankPat, "_____");
+        if (!blanked.includes("_____")) continue;
+        bestScore = score;
+        bestItem = {
+          sentence_de: sent,
+          blank_sentence: blanked,
+          matched_form: matchedForm,
+          is_inflected_blank: isInflected,
+        };
+      }
+    }
+    return bestItem;
+  }
+
+  function extractArticleSentenceFromCorpus(sentenceDe, w) {
+    const art = String(w.article || "");
+    const word = String(w.word || "").trim();
+    if (!["der", "die", "das"].includes(art) || !word) return ["", "", ""];
     const esc = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const wordBoundaryPat = new RegExp(`\\b${esc}\\b`, "i");
-    const anyPat = new RegExp(esc, "i");
-    const speakerBBlank = wordBoundaryPat.test(speakerBFull)
-      ? speakerBFull.replace(wordBoundaryPat, "_____")
-      : speakerBFull.replace(anyPat, "_____");
+    const m = sentenceDe.match(new RegExp(`\\b(der|die|das|den|dem|des|ein|eine|einen|einem|einer|eines)\\s+(${esc})\\b`, "i"));
+    if (!m) return ["", "", ""];
+    const normArt = m[1].toLowerCase();
+    if (!["der", "die", "das", "den", "dem"].includes(normArt)) return ["", "", ""];
+    const idx = sentenceDe.toLowerCase().indexOf(m[0].toLowerCase());
+    if (idx === -1) return ["", "", ""];
+    const blanked = sentenceDe.slice(0, idx) + "_____" + sentenceDe.slice(idx + m[1].length);
+    const note = `Câu thực tế: danh từ '${art} ${word}' đi với mạo từ '${normArt}' trong ngữ cảnh này.`;
+    return [blanked, normArt, note];
+  }
 
+  async function fetchGeminiQuizBatch(words, level, apiKey) {
+    if (!apiKey || !words.length) return {};
+    const lines = words.slice(0, 8).map((w) => {
+      const exList = (w.examples || []).map((e) => String(e?.de || "").trim()).filter(Boolean);
+      return `- ${w.word} (${w.part_of_speech || ""}, ${w.meaning_vi || ""}); KHÔNG lặp lại ví dụ: ${JSON.stringify(exList)}`;
+    });
+    const prompt =
+      `Bạn là người bản xứ Đức. Hãy tạo hội thoại ngắn 2 lượt (A hỏi/nhận xét, B trả lời) tự nhiên, đúng nghĩa thực tế hằng ngày ở trình độ ${level} cho từng từ tiếng Đức sau.\n` +
+      `Yêu cầu BẮT BUỘC:\n` +
+      `1. speaker_b PHẢI chứa đúng từ gốc (hoặc dạng chia của từ) một cách tự nhiên, tuyệt đối không gượng ép hay vô nghĩa.\n` +
+      `2. Trả về đúng blank_form là chuỗi chữ chính xác xuất hiện trong speaker_b để đục lỗ.\n` +
+      `3. KHÔNG lặp lại bất kỳ câu ví dụ đã liệt kê.\n` +
+      `4. Nếu là danh từ có der/die/das, kèm thêm art_sentence chứa '_____ <từ>' ở một câu thực tế khác dùng đúng der/die/das/den/dem, art_ans và art_note (tiếng Việt).\n` +
+      `Chỉ trả về JSON hợp lệ: {"items": [{"word": "...", "speaker_a": "...", "speaker_b": "...", "blank_form": "...", "translation_vi": "...", "art_sentence": "...", "art_ans": "...", "art_note": "..."}]}\n\n` +
+      `Danh sách từ:\n${lines.join("\n")}`;
+    const resp = await geminiGenerate(prompt, apiKey);
+    if (!resp || !Array.isArray(resp.items)) return {};
+    const result = {};
+    const wordMap = Object.fromEntries(words.map((w) => [String(w.word || "").trim().toLowerCase(), w]));
+    for (const it of resp.items) {
+      const wk = String(it?.word || "").trim().toLowerCase();
+      const wObj = wordMap[wk];
+      if (!wObj) continue;
+      const spA = String(it.speaker_a || "").trim();
+      const spB = String(it.speaker_b || "").trim();
+      const blankForm = String(it.blank_form || "").trim() || wObj.word;
+      const savedEx = (wObj.examples || []).map((e) => String(e?.de || "").trim().toLowerCase().replace(/\s+/g, " "));
+      if (!spA || !spB || !spB.toLowerCase().includes(blankForm.toLowerCase())) continue;
+      if (textOverlapsSavedExamples(spB, savedEx)) continue;
+      const esc = blankForm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const spBBlank = spB.replace(new RegExp(`(?<![A-Za-zÄÖÜäöüß])${esc}(?![A-Za-zÄÖÜäöüß])`), "_____");
+      if (!spBBlank.includes("_____")) continue;
+      result[wk] = {
+        source: "gemini",
+        speaker_a: spA,
+        speaker_b_full: spB,
+        speaker_b_blank: spBBlank,
+        translation_vi: String(it.translation_vi || "").trim(),
+        matched_form: blankForm,
+        is_inflected_blank: blankForm.toLowerCase() !== wk,
+        art_sentence: String(it.art_sentence || "").trim(),
+        art_ans: String(it.art_ans || "").trim(),
+        art_note: String(it.art_note || "").trim(),
+      };
+    }
+    return result;
+  }
+
+  async function resolveSingleCorpusItem(w) {
+    const word = String(w.word || "").trim();
+    if (!word || word.includes(" ")) return null;
+    const tatoCands = await fetchTatoebaSentences(word);
+    let best = selectBestCorpusSentence(w, tatoCands);
+    if (!best) {
+      const wiktCands = await fetchWiktionaryQuizSentences(word);
+      best = selectBestCorpusSentence(w, wiktCands);
+    }
+    if (!best) return null;
+    const viTrans = await fetchMyMemory(best.sentence_de, "vi", "de");
+    const [artS, artAns, artNote] = extractArticleSentenceFromCorpus(best.sentence_de, w);
     return {
-      speaker_a: speakerA,
-      speaker_b_full: speakerBFull,
-      speaker_b_blank: speakerBBlank,
-      translation_vi: translationVi,
-      art_sentence: artSentence,
+      source: "corpus",
+      speaker_a: "",
+      speaker_b_full: best.sentence_de,
+      speaker_b_blank: best.blank_sentence,
+      translation_vi: viTrans,
+      matched_form: best.matched_form,
+      is_inflected_blank: best.is_inflected_blank,
+      art_sentence: artS,
       art_ans: artAns,
       art_note: artNote,
     };
+  }
+
+  async function resolveQuizItemsBatch(words, level, settings) {
+    const lvl = level === "B2-C1" ? "B2-C1" : "B1-B2";
+    const resolved = {};
+    const cache = readStorage(KEYS.quizCorpusCache, {});
+    let cacheDirty = false;
+    let uncachedWords = [];
+
+    for (const w of words) {
+      const wStr = String(w.word || "").trim();
+      const wk = wStr.toLowerCase();
+      if (!wk || resolved[wk]) continue;
+      const bankEntry = QUIZ_DIALOGUE_BANK[wk]?.[lvl];
+      if (bankEntry) {
+        const spBFull = bankEntry.b;
+        const esc = wStr.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const wbPat = new RegExp(`\\b${esc}\\b`, "i");
+        const spBBlank = wbPat.test(spBFull)
+          ? spBFull.replace(wbPat, "_____")
+          : spBFull.replace(new RegExp(esc, "i"), "_____");
+        resolved[wk] = {
+          source: "bank",
+          speaker_a: bankEntry.a,
+          speaker_b_full: spBFull,
+          speaker_b_blank: spBBlank,
+          translation_vi: bankEntry.vi,
+          matched_form: wStr,
+          is_inflected_blank: false,
+          art_sentence: bankEntry.art_s || "",
+          art_ans: bankEntry.art_ans || "",
+          art_note: bankEntry.art_note || "",
+        };
+        continue;
+      }
+      const cacheKey = `${lvl}:${wk}`;
+      if (cache[cacheKey]) {
+        resolved[wk] = cache[cacheKey];
+        continue;
+      }
+      uncachedWords.push(w);
+    }
+
+    if (uncachedWords.length && settings?.gemini_api_key) {
+      const gemItems = await fetchGeminiQuizBatch(uncachedWords, lvl, settings.gemini_api_key);
+      const stillMissing = [];
+      for (const w of uncachedWords) {
+        const wk = String(w.word || "").trim().toLowerCase();
+        if (gemItems[wk]) {
+          resolved[wk] = gemItems[wk];
+          cache[`${lvl}:${wk}`] = gemItems[wk];
+          cacheDirty = true;
+        } else {
+          stillMissing.push(w);
+        }
+      }
+      uncachedWords = stillMissing;
+    }
+
+    const singleUncached = uncachedWords.filter((w) => !String(w.word || "").trim().includes(" "));
+    if (singleUncached.length) {
+      const results = await Promise.all(
+        singleUncached.map(async (w) => {
+          const wk = String(w.word || "").trim().toLowerCase();
+          const item = await resolveSingleCorpusItem(w);
+          return [wk, item];
+        })
+      );
+      for (const [wk, item] of results) {
+        if (item) {
+          resolved[wk] = item;
+          cache[`${lvl}:${wk}`] = item;
+          cacheDirty = true;
+        }
+      }
+    }
+
+    if (cacheDirty) {
+      const entries = Object.entries(cache);
+      const pruned = entries.length > 200 ? Object.fromEntries(entries.slice(-200)) : cache;
+      writeStorage(KEYS.quizCorpusCache, pruned);
+    }
+
+    for (const w of words) {
+      const wk = String(w.word || "").trim().toLowerCase();
+      if (wk && !resolved[wk]) {
+        resolved[wk] = {
+          source: "none",
+          speaker_a: "",
+          speaker_b_full: "",
+          speaker_b_blank: "",
+          translation_vi: "",
+          matched_form: "",
+          is_inflected_blank: false,
+          art_sentence: "",
+          art_ans: "",
+          art_note: "",
+        };
+      }
+    }
+    return resolved;
   }
 
   async function generateQuiz(mode = "dialogue", count = 8, level = "B1-B2") {
@@ -1901,32 +2284,42 @@ Trả về ĐÚNG 1 JSON object hợp lệ:
       (a, b) => Number(a.mastery || 0) - Number(b.mastery || 0) || Number(a.times_reviewed || 0) - Number(b.times_reviewed || 0)
     );
 
+    const settings = getSettings(true);
     const posWordsPool = { noun: [], verb: [], adj: [], adv: [] };
     const posMeaningsPool = { noun: [], verb: [], adj: [], adv: [] };
     for (const src of [...savedWords, ...dict]) {
       const [role] = classifyStoryWord(src);
       const wt = String(src.word || "").trim();
       const mt = String(src.meaning_vi || "").trim();
-      if (wt && !posWordsPool[role].includes(wt)) posWordsPool[role].push(wt);
+      if (wt && !wt.includes(" ") && !posWordsPool[role].includes(wt)) posWordsPool[role].push(wt);
       if (mt && !posMeaningsPool[role].includes(mt)) posMeaningsPool[role].push(mt);
     }
 
     if (mode === "article") {
-      let nouns = prioritized.filter((w) => ["der", "die", "das"].includes(w.article));
+      let nouns = prioritized.filter((w) => ["der", "die", "das"].includes(w.article) && !String(w.word || "").trim().includes(" "));
       let msg = "";
       if (!nouns.length) {
         nouns = dict.filter((c) => ["der", "die", "das"].includes(c.article)).slice(0, limit).map((c) => ({ ...c, id: null }));
         msg = "Bạn chưa lưu danh từ nào có der/die/das, nên hệ thống dùng tạm danh từ mẫu để bạn luyện tập.";
       }
       const chosen = shuffle(nouns.slice(0, limit));
+      const resolvedMap = await resolveQuizItemsBatch(chosen, lvl, settings);
       return {
         mode,
         level: lvl,
         message: msg,
         questions: chosen.map((w, idx) => {
-          const dlg = buildQuizDialogueItem(w, lvl);
-          const artS = dlg.art_sentence || `Ohne _____ ${w.word} geht es heute leider nicht.`;
-          const artAns = dlg.art_ans || w.article;
+          const dlg = resolvedMap[String(w.word || "").trim().toLowerCase()] || {};
+          let artS = dlg.art_sentence || "";
+          let artAns = dlg.art_ans || "";
+          let artNote = dlg.art_note || "";
+          if (!artS || !artAns) {
+            const [tplFrame, kase] = QUIZ_UNIVERSAL_ARTICLE_FRAMES[Math.floor(Math.random() * QUIZ_UNIVERSAL_ARTICLE_FRAMES.length)];
+            artS = tplFrame.replace(/\{word\}/g, w.word);
+            artAns = declineNoun(w.article, w.word, kase, true).split(" ")[0];
+            const caseLabel = { nom: "Nominativ", akk: "Akkusativ", dat: "Dativ" }[kase] || kase;
+            artNote = `Danh từ '${w.article} ${w.word}' ở cách ${caseLabel} dùng mạo từ '${artAns}'.`;
+          }
           const allCases = ["der", "die", "das", "den", "dem"];
           const distractors = shuffle(allCases.filter((o) => o !== artAns)).slice(0, 3);
           const options = shuffle([artAns, ...distractors]);
@@ -1935,13 +2328,13 @@ Trả về ĐÚNG 1 JSON object hợp lệ:
             type: "article",
             level: lvl,
             word_id: w.id,
-            prompt: "Chọn mạo từ đúng ngữ pháp và đúng cách trong câu hội thoại sau:",
+            prompt: "Chọn mạo từ đúng ngữ pháp và đúng cách trong câu thực tế sau:",
             sentence_blank: artS,
             sentence_full: artS.replace("_____", artAns),
             word: w.word,
             meaning_vi: w.meaning_vi,
-            translation_vi: dlg.translation_vi,
-            grammar_note: dlg.art_note || `Danh từ '${w.article} ${w.word}' dùng '${artAns}' trong ngữ cảnh này.`,
+            translation_vi: dlg.translation_vi || "",
+            grammar_note: artNote,
             options,
             answer: artAns,
             mnemonic: w.mnemonic || "",
@@ -1952,15 +2345,20 @@ Trả về ĐÚNG 1 JSON object hợp lệ:
 
     if (mode === "listening") {
       const chosen = shuffle(prioritized.slice(0, limit));
+      const resolvedMap = await resolveQuizItemsBatch(chosen, lvl, settings);
       return {
         mode,
         level: lvl,
         message: "",
         questions: chosen.map((w, idx) => {
-          const dlg = buildQuizDialogueItem(w, lvl);
+          const dlg = resolvedMap[String(w.word || "").trim().toLowerCase()] || {};
           const hasArt = ["der", "die", "das"].includes(w.article);
           const reqArt = Boolean(lvl === "B2-C1" && hasArt);
           const expected = reqArt ? `${w.article} ${w.word}` : w.word;
+          const spA = dlg.speaker_a || "";
+          const spB = dlg.speaker_b_full || "";
+          const audioDialogue = spA && spB ? `${spA} ${spB}` : spB ? spB : w.word;
+          const transcript = spA && spB ? `A: ${spA}\nB: ${spB}` : spB ? spB : w.word;
           return {
             id: idx + 1,
             type: "listening",
@@ -1968,11 +2366,11 @@ Trả về ĐÚNG 1 JSON object hợp lệ:
             word_id: w.id,
             prompt: reqArt
               ? "Nghe đoạn hội thoại tiếng Đức (không hiện chữ) và gõ lại mạo từ gốc (der/die/das) + từ mục tiêu:"
-              : "Nghe đoạn hội thoại tiếng Đức (không hiện chữ) và gõ lại chính xác từ mục tiêu:",
-            audio_dialogue: `${dlg.speaker_a} ${dlg.speaker_b_full}`,
+              : "Nghe câu/hội thoại tiếng Đức (không hiện chữ) và gõ lại chính xác từ mục tiêu:",
+            audio_dialogue: audioDialogue,
             audio_target: w.word,
-            dialogue_transcript: `A: ${dlg.speaker_a}\nB: ${dlg.speaker_b_full}`,
-            translation_vi: dlg.translation_vi,
+            dialogue_transcript: transcript,
+            translation_vi: dlg.translation_vi || "",
             word: w.word,
             article: w.article || "",
             meaning_vi: w.meaning_vi,
@@ -1986,12 +2384,14 @@ Trả về ĐÚNG 1 JSON object hợp lệ:
     }
 
     if (mode === "flashcard") {
+      const chosen = prioritized.slice(0, limit);
+      const resolvedMap = await resolveQuizItemsBatch(chosen, lvl, settings);
       return {
         mode,
         level: lvl,
         message: "",
-        questions: prioritized.slice(0, limit).map((w, idx) => {
-          const dlg = buildQuizDialogueItem(w, lvl);
+        questions: chosen.map((w, idx) => {
+          const dlg = resolvedMap[String(w.word || "").trim().toLowerCase()] || {};
           return {
             id: idx + 1,
             type: "flashcard",
@@ -2002,8 +2402,8 @@ Trả về ĐÚNG 1 JSON object hợp lệ:
             ipa: w.ipa || "",
             meaning_vi: w.meaning_vi,
             mnemonic: w.mnemonic || "",
-            context_de: dlg.speaker_b_full,
-            context_vi: dlg.translation_vi,
+            context_de: dlg.speaker_b_full || "",
+            context_vi: dlg.translation_vi || "",
           };
         }),
       };
@@ -2011,28 +2411,32 @@ Trả về ĐÚNG 1 JSON object hợp lệ:
 
     if (mode === "meaning") {
       const chosen = shuffle(prioritized.slice(0, limit));
+      const resolvedMap = await resolveQuizItemsBatch(chosen, lvl, settings);
       return {
         mode: "meaning",
         level: lvl,
         message: "",
         questions: chosen.map((w, idx) => {
           const [role] = classifyStoryWord(w);
-          const dlg = buildQuizDialogueItem(w, lvl);
+          const dlg = resolvedMap[String(w.word || "").trim().toLowerCase()] || {};
           const samePos = posMeaningsPool[role].filter((m) => m.toLowerCase() !== w.meaning_vi.toLowerCase());
           const fallbackPool = Object.values(posMeaningsPool).flat().filter((m) => m.toLowerCase() !== w.meaning_vi.toLowerCase());
           const pool = samePos.length >= 3 ? samePos : Array.from(new Set([...samePos, ...fallbackPool]));
           const options = shuffle([w.meaning_vi, ...shuffle(pool).slice(0, 3)]);
+          const hasCtx = dlg.source && dlg.source !== "none" && Boolean(dlg.speaker_b_full);
           return {
             id: idx + 1,
             type: "meaning",
             level: lvl,
             word_id: w.id,
-            prompt: "Dựa vào câu hội thoại thực tế dưới đây, từ được nhấn mạnh có nghĩa là gì?",
+            prompt: hasCtx
+              ? "Dựa vào câu hội thoại thực tế dưới đây, từ được nhấn mạnh có nghĩa là gì?"
+              : "Chọn nghĩa tiếng Việt chính xác của từ sau:",
             word: w.word,
             article: w.article || "",
-            speaker_a: dlg.speaker_a,
-            speaker_b_full: dlg.speaker_b_full,
-            translation_vi: dlg.translation_vi,
+            speaker_a: hasCtx ? dlg.speaker_a : "",
+            speaker_b_full: hasCtx ? dlg.speaker_b_full : w.word,
+            translation_vi: hasCtx ? dlg.translation_vi : "",
             options,
             answer: w.meaning_vi,
             mnemonic: w.mnemonic || "",
@@ -2041,17 +2445,56 @@ Trả về ĐÚNG 1 JSON object hợp lệ:
       };
     }
 
-    // Default: "dialogue" (#1 Hoàn thành hội thoại thực tế)
-    const chosen = shuffle(prioritized.slice(0, limit));
+    // Default: "dialogue" - strictly authentic dialogues/corpus sentences, zero fake slots!
+    const candidatePool = prioritized.slice(0, Math.min(prioritized.length, limit + 6));
+    const resolvedMap = await resolveQuizItemsBatch(candidatePool, lvl, settings);
+    const authenticWords = candidatePool.filter(
+      (w) => (resolvedMap[String(w.word || "").trim().toLowerCase()]?.source || "none") !== "none"
+    );
+    const fallbackWords = candidatePool.filter(
+      (w) => (resolvedMap[String(w.word || "").trim().toLowerCase()]?.source || "none") === "none"
+    );
+    const chosen = shuffle([...authenticWords, ...fallbackWords].slice(0, limit));
+
     return {
       mode: "dialogue",
       level: lvl,
       message: "",
       questions: chosen.map((w, idx) => {
         const [role] = classifyStoryWord(w);
-        const dlg = buildQuizDialogueItem(w, lvl);
-        const target = w.word;
+        const target = String(w.word || "").trim();
+        const dlg = resolvedMap[target.toLowerCase()] || { source: "none" };
+
+        if (dlg.source === "none" || !dlg.speaker_b_blank) {
+          const samePos = posMeaningsPool[role].filter((m) => m.toLowerCase() !== w.meaning_vi.toLowerCase());
+          const fallbackPool = Object.values(posMeaningsPool).flat().filter((m) => m.toLowerCase() !== w.meaning_vi.toLowerCase());
+          const pool = samePos.length >= 3 ? samePos : Array.from(new Set([...samePos, ...fallbackPool]));
+          const optionsM = shuffle([w.meaning_vi, ...shuffle(pool).slice(0, 3)]);
+          return {
+            id: idx + 1,
+            type: "meaning",
+            level: lvl,
+            word_id: w.id,
+            prompt: "Chọn nghĩa tiếng Việt chính xác của từ sau:",
+            word: target,
+            article: w.article || "",
+            speaker_a: "",
+            speaker_b_full: target,
+            translation_vi: "",
+            options: optionsM,
+            answer: w.meaning_vi,
+            mnemonic: w.mnemonic || "",
+          };
+        }
+
         const requireTyping = Boolean(lvl === "B2-C1" && idx % 2 === 0);
+        const isInflected = Boolean(dlg.is_inflected_blank);
+        const matchedForm = dlg.matched_form || target;
+        const acceptedAnswers = [target];
+        if (matchedForm && matchedForm.toLowerCase() !== target.toLowerCase()) {
+          acceptedAnswers.push(matchedForm);
+        }
+
         let options = [];
         if (!requireTyping) {
           const samePos = posWordsPool[role].filter((x) => x.toLowerCase() !== target.toLowerCase());
@@ -2059,19 +2502,35 @@ Trả về ĐÚNG 1 JSON object hợp lệ:
           const pool = samePos.length >= 3 ? samePos : Array.from(new Set([...samePos, ...fallbackPool]));
           options = shuffle([target, ...shuffle(pool).slice(0, 3)]);
         }
+
+        const hasSpeakerA = Boolean(dlg.speaker_a);
+        let promptStr = "Chọn từ tiếng Đức tự nhiên nhất để hoàn thành đoạn hội thoại:";
+        if (requireTyping) {
+          promptStr = hasSpeakerA
+            ? "Tự gõ từ tiếng Đức phù hợp nhất để hoàn thành đoạn hội thoại:"
+            : "Tự gõ từ tiếng Đức phù hợp nhất để hoàn thành câu thực tế sau:";
+        } else if (isInflected) {
+          promptStr = "Chọn từ gốc (Grundform) phù hợp nhất với ngữ cảnh câu thực tế sau:";
+        } else if (!hasSpeakerA) {
+          promptStr = "Chọn từ tiếng Đức tự nhiên nhất để hoàn thành câu thực tế sau:";
+        }
+
         return {
           id: idx + 1,
           type: "dialogue",
           level: lvl,
           word_id: w.id,
-          prompt: requireTyping
-            ? "Tự gõ từ tiếng Đức phù hợp nhất để hoàn thành đoạn hội thoại:"
-            : "Chọn từ tiếng Đức tự nhiên nhất để hoàn thành đoạn hội thoại:",
-          speaker_a: dlg.speaker_a,
+          word: target,
+          article: w.article || "",
+          prompt: promptStr,
+          speaker_a: dlg.speaker_a || "",
           speaker_b_blank: dlg.speaker_b_blank,
           speaker_b_full: dlg.speaker_b_full,
-          translation_vi: dlg.translation_vi,
+          translation_vi: dlg.translation_vi || "",
           meaning_vi: w.meaning_vi,
+          matched_form: matchedForm,
+          is_inflected_blank: isInflected,
+          accepted_answers: acceptedAnswers,
           require_typing: requireTyping,
           options,
           answer: target,

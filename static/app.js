@@ -741,7 +741,12 @@ async function startQuiz() {
   const level = state.quiz.level || "B1-B2";
   const count = Number(document.getElementById("quizCountSelect").value || 8);
   const setupMsg = document.getElementById("quizSetupMsg");
+  const startBtn = document.getElementById("startQuizBtn");
   setupMsg.classList.add("hidden");
+  if (startBtn) {
+    startBtn.disabled = true;
+    startBtn.textContent = "Đang soạn câu hội thoại...";
+  }
 
   try {
     const data = await api("/api/quiz/generate", {
@@ -768,6 +773,11 @@ async function startQuiz() {
     renderQuizQuestion();
   } catch (err) {
     showToast(err.message);
+  } finally {
+    if (startBtn) {
+      startBtn.disabled = false;
+      startBtn.textContent = "Bắt đầu luyện tập";
+    }
   }
 }
 
@@ -920,9 +930,8 @@ function renderQuizQuestion() {
             .join("")}
         </div>`;
 
-    body.innerHTML = `
-      <p class="muted-text">${escapeHtml(q.prompt)}</p>
-      <div class="dialogue-card">
+    const dialogueHtml = q.speaker_a
+      ? `
         <div class="dialogue-turn">
           <span class="dialogue-speaker">A:</span>
           <span class="dialogue-line">${escapeHtml(q.speaker_a)}</span>
@@ -930,7 +939,16 @@ function renderQuizQuestion() {
         <div class="dialogue-turn">
           <span class="dialogue-speaker">B:</span>
           <span class="dialogue-line">${formatDialogueHtml(q.speaker_b_blank)}</span>
-        </div>
+        </div>`
+      : `
+        <div class="dialogue-turn">
+          <span class="dialogue-line">${formatDialogueHtml(q.speaker_b_blank)}</span>
+        </div>`;
+
+    body.innerHTML = `
+      <p class="muted-text">${escapeHtml(q.prompt)}</p>
+      <div class="dialogue-card">
+        ${dialogueHtml}
       </div>
       ${typingHtml}
     `;
@@ -942,7 +960,10 @@ function renderQuizQuestion() {
         e.preventDefault();
         if (state.quiz.answered) return;
         const typed = normalizeQuizInput(document.getElementById("qdInput").value);
-        const ok = typed === normalizeQuizInput(q.answer);
+        const accepted = (q.accepted_answers && q.accepted_answers.length ? q.accepted_answers : [q.answer]).map(
+          normalizeQuizInput
+        );
+        const ok = accepted.includes(typed);
         recordQuizAnswer(q, ok, typed);
       });
     } else {
@@ -972,6 +993,12 @@ function renderQuizQuestion() {
           <span class="dialogue-line">${formatDialogueHtml(q.sentence_blank)}</span>
         </div>
       </div>`;
+  } else if (!q.speaker_a && (!q.speaker_b_full || q.speaker_b_full === q.word)) {
+    stageHtml = `
+      <div class="quiz-question-title">${renderStyledWordHtml(q.word, q.article)}</div>
+      <div class="btn-row">
+        <button type="button" class="mini-audio-btn" id="qMcSpeakBtn">${ICONS.speaker}<span>Nghe từ</span></button>
+      </div>`;
   } else {
     stageHtml = `
       <div class="dialogue-card">
@@ -985,11 +1012,13 @@ function renderQuizQuestion() {
         }
         <div class="dialogue-turn">
           ${q.speaker_a ? '<span class="dialogue-speaker">B:</span>' : ""}
-          <span class="dialogue-line">${formatDialogueHtml(q.speaker_b_full || q.word, q.word)}</span>
+          <span class="dialogue-line">${formatDialogueHtml(q.speaker_b_full || q.word, q.matched_form || q.word)}</span>
         </div>
       </div>
       <div class="btn-row">
-        <button type="button" class="mini-audio-btn" id="qMcSpeakBtn">${ICONS.speaker}<span>Nghe hội thoại</span></button>
+        <button type="button" class="mini-audio-btn" id="qMcSpeakBtn">${ICONS.speaker}<span>Nghe ${
+      q.speaker_a ? "hội thoại" : "câu"
+    }</span></button>
       </div>`;
   }
 
@@ -1059,8 +1088,14 @@ function recordQuizAnswer(q, correct, userAnswer) {
   const detailLines = [];
   if (q.speaker_a && q.speaker_b_full) {
     detailLines.push(`<div><strong>Hội thoại đầy đủ:</strong> A: ${escapeHtml(q.speaker_a)} / B: ${escapeHtml(q.speaker_b_full)}</div>`);
-  } else if (q.dialogue_transcript) {
-    detailLines.push(`<div><strong>Hội thoại đầy đủ:</strong> ${escapeHtml(q.dialogue_transcript)}</div>`);
+  } else if (q.dialogue_transcript && q.dialogue_transcript !== q.word) {
+    detailLines.push(`<div><strong>Câu/hội thoại đầy đủ:</strong> ${escapeHtml(q.dialogue_transcript)}</div>`);
+  } else if (!q.speaker_a && q.speaker_b_full && q.speaker_b_full !== q.word) {
+    const inflectedNote =
+      q.matched_form && q.matched_form.toLowerCase() !== String(q.answer || "").toLowerCase()
+        ? ` (Dạng chia trong câu: ${escapeHtml(q.matched_form)})`
+        : "";
+    detailLines.push(`<div><strong>Câu đầy đủ:</strong> ${escapeHtml(q.speaker_b_full)}${inflectedNote}</div>`);
   } else if (q.sentence_full) {
     detailLines.push(`<div><strong>Câu hoàn chỉnh:</strong> ${escapeHtml(q.sentence_full)}</div>`);
   }
