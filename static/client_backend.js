@@ -8,6 +8,7 @@
     settings: "deutschstudio_v1_settings",
     seeded: "deutschstudio_v1_seeded",
     quizCorpusCache: "deutschstudio_v1_quiz_corpus_cache",
+    quizHistory: "deutschstudio_v1_quiz_history",
   };
 
   const STARTER_WORDS = [
@@ -1953,10 +1954,93 @@ Trả về ĐÚNG 1 JSON object hợp lệ:
     return true;
   }
 
+  function normQuizSentence(sentence) {
+    return String(sentence || "").trim().toLowerCase().replace(/\s+/g, " ");
+  }
+
+  function readQuizHistory() {
+    const h = readStorage(KEYS.quizHistory, { recent_words: [], recent_sentences: [] });
+    return {
+      recent_words: Array.isArray(h?.recent_words) ? h.recent_words : [],
+      recent_sentences: Array.isArray(h?.recent_sentences) ? h.recent_sentences : [],
+    };
+  }
+
+  function recordQuizHistory(chosenWords, shownSentences, vocabSize) {
+    const hist = readQuizHistory();
+    const maxWords = vocabSize > 10 ? Math.min(24, Math.max(8, vocabSize - 2)) : Math.max(1, vocabSize - 1);
+    const rw = [...hist.recent_words];
+    for (const w of chosenWords || []) {
+      const wk = String(w?.word || "").trim().toLowerCase();
+      if (!wk) continue;
+      const idx = rw.indexOf(wk);
+      if (idx !== -1) rw.splice(idx, 1);
+      rw.push(wk);
+    }
+    hist.recent_words = rw.slice(-maxWords);
+
+    const rs = [...hist.recent_sentences];
+    for (const s of shownSentences || []) {
+      const ns = normQuizSentence(s);
+      if (!ns) continue;
+      const idx = rs.indexOf(ns);
+      if (idx !== -1) rs.splice(idx, 1);
+      rs.push(ns);
+    }
+    hist.recent_sentences = rs.slice(-48);
+    writeStorage(KEYS.quizHistory, hist);
+  }
+
+  function pickDiverseQuizWords(words, count) {
+    if (!words || !words.length) return [];
+    const hist = readQuizHistory();
+    const recentList = hist.recent_words;
+    const recentSet = new Set(recentList);
+    const posMap = new Map(recentList.map((wk, idx) => [wk, idx]));
+
+    const fresh = words.filter((w) => !recentSet.has(String(w.word || "").trim().toLowerCase()));
+    const recent = words
+      .filter((w) => recentSet.has(String(w.word || "").trim().toLowerCase()))
+      .sort(
+        (a, b) =>
+          (posMap.get(String(a.word || "").trim().toLowerCase()) ?? 0) -
+          (posMap.get(String(b.word || "").trim().toLowerCase()) ?? 0)
+      );
+
+    const lowMid = shuffle(fresh.filter((w) => Number(w.mastery || 0) <= 2));
+    const high = shuffle(fresh.filter((w) => Number(w.mastery || 0) >= 3));
+
+    const lowQuota = Math.max(1, Math.round(count * 0.75));
+    const chosen = [...lowMid.slice(0, lowQuota)];
+    const chosenKeys = new Set(chosen.map((w) => String(w.word || "").trim().toLowerCase()));
+
+    const remaining = count - chosen.length;
+    if (remaining > 0 && high.length) {
+      const takeHigh = Math.min(remaining, Math.max(1, count - lowQuota));
+      for (const hw of high.slice(0, takeHigh)) {
+        const wk = String(hw.word || "").trim().toLowerCase();
+        if (!chosenKeys.has(wk)) {
+          chosen.push(hw);
+          chosenKeys.add(wk);
+        }
+      }
+    }
+
+    for (const w of [...lowMid, ...high, ...recent]) {
+      if (chosen.length >= count) break;
+      const wk = String(w.word || "").trim().toLowerCase();
+      if (wk && !chosenKeys.has(wk)) {
+        chosen.push(w);
+        chosenKeys.add(wk);
+      }
+    }
+    return shuffle(chosen);
+  }
+
   async function fetchTatoebaSentences(word) {
     const q = String(word || "").trim();
     if (!q || q.includes(" ")) return [];
-    const url = `https://api.tatoeba.org/unstable/sentences?lang=deu&q=${encodeURIComponent(q)}&word_count=6-20&sort=relevance&limit=10`;
+    const url = `https://api.tatoeba.org/unstable/sentences?lang=deu&q=${encodeURIComponent(q)}&word_count=5-22&sort=relevance&limit=15`;
     const data = await fetchJsonWithTimeout(url, {}, 4000);
     if (!data || !Array.isArray(data.data)) return [];
     const out = [];
@@ -2008,9 +2092,9 @@ Trả về ĐÚNG 1 JSON object hợp lệ:
     return out;
   }
 
-  function selectBestCorpusSentence(w, candidates) {
+  function selectTopCorpusSentences(w, candidates, maxCount = 5) {
     const word = String(w.word || "").trim();
-    if (!word || word.includes(" ")) return null;
+    if (!word || word.includes(" ")) return [];
     const savedExamples = (w.examples || [])
       .map((ex) => String(ex?.de || "").trim().toLowerCase().replace(/\s+/g, " "))
       .filter(Boolean);
@@ -2020,12 +2104,14 @@ Trả về ĐÚNG 1 JSON object hợp lệ:
     const escWord = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const exactRe = new RegExp(`(?<![A-Za-zÄÖÜäöüß])${escWord}(?![A-Za-zÄÖÜäöüß])`, "i");
 
-    let bestScore = -1;
-    let bestItem = null;
+    const scored = [];
+    const seenNorms = new Set();
 
     for (const cand of candidates) {
       const sent = String(cand.sentence_de || "").trim();
-      if (!isCleanQuizSentence(sent, savedExamples)) continue;
+      const ns = normQuizSentence(sent);
+      if (!ns || seenNorms.has(ns) || !isCleanQuizSentence(sent, savedExamples)) continue;
+
       let matchedForm = "";
       let isInflected = false;
       let score = 0;
@@ -2059,21 +2145,31 @@ Trả về ĐÚNG 1 JSON object hợp lệ:
       if (sent.length >= 35 && sent.length <= 110) score += 15;
       if (sent.includes("?") || sent.includes("!")) score += 5;
 
-      if (score > bestScore) {
-        const escMatched = matchedForm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        const blankPat = new RegExp(`(?<![A-Za-zÄÖÜäöüß])${escMatched}(?![A-Za-zÄÖÜäöüß])`);
-        const blanked = sent.replace(blankPat, "_____");
-        if (!blanked.includes("_____")) continue;
-        bestScore = score;
-        bestItem = {
-          sentence_de: sent,
-          blank_sentence: blanked,
+      const escMatched = matchedForm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const blankPat = new RegExp(`(?<![A-Za-zÄÖÜäöüß])${escMatched}(?![A-Za-zÄÖÜäöüß])`);
+      const blanked = sent.replace(blankPat, "_____");
+      if (!blanked.includes("_____")) continue;
+
+      seenNorms.add(ns);
+      const [artS, artAns, artNote] = extractArticleSentenceFromCorpus(sent, w);
+      scored.push({
+        score,
+        item: {
+          source: "corpus",
+          speaker_a: "",
+          speaker_b_full: sent,
+          speaker_b_blank: blanked,
+          translation_vi: "",
           matched_form: matchedForm,
           is_inflected_blank: isInflected,
-        };
-      }
+          art_sentence: artS,
+          art_ans: artAns,
+          art_note: artNote,
+        },
+      });
     }
-    return bestItem;
+    scored.sort((a, b) => b.score - a.score);
+    return scored.slice(0, maxCount).map((x) => x.item);
   }
 
   function extractArticleSentenceFromCorpus(sentenceDe, w) {
@@ -2140,105 +2236,170 @@ Trả về ĐÚNG 1 JSON object hợp lệ:
     return result;
   }
 
-  async function resolveSingleCorpusItem(w) {
-    const word = String(w.word || "").trim();
-    if (!word || word.includes(" ")) return null;
-    const tatoCands = await fetchTatoebaSentences(word);
-    let best = selectBestCorpusSentence(w, tatoCands);
-    if (!best) {
-      const wiktCands = await fetchWiktionaryQuizSentences(word);
-      best = selectBestCorpusSentence(w, wiktCands);
+  function buildBankVariants(w, preferredLevel) {
+    const wStr = String(w.word || "").trim();
+    const wk = wStr.toLowerCase();
+    const byLvl = QUIZ_DIALOGUE_BANK[wk];
+    if (!byLvl) return [];
+    const orderedLevels = [preferredLevel, ...["B1-B2", "B2-C1"].filter((l) => l !== preferredLevel)];
+    const out = [];
+    for (const lKey of orderedLevels) {
+      const entry = byLvl[lKey];
+      if (!entry) continue;
+      const spBFull = entry.b;
+      const esc = wStr.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const wbPat = new RegExp(`\\b${esc}\\b`, "i");
+      const spBBlank = wbPat.test(spBFull) ? spBFull.replace(wbPat, "_____") : spBFull.replace(new RegExp(esc, "i"), "_____");
+      out.push({
+        source: "bank",
+        speaker_a: entry.a,
+        speaker_b_full: spBFull,
+        speaker_b_blank: spBBlank,
+        translation_vi: entry.vi,
+        matched_form: wStr,
+        is_inflected_blank: false,
+        art_sentence: entry.art_s || "",
+        art_ans: entry.art_ans || "",
+        art_note: entry.art_note || "",
+      });
     }
-    if (!best) return null;
-    const viTrans = await fetchMyMemory(best.sentence_de, "vi", "de");
-    const [artS, artAns, artNote] = extractArticleSentenceFromCorpus(best.sentence_de, w);
-    return {
-      source: "corpus",
-      speaker_a: "",
-      speaker_b_full: best.sentence_de,
-      speaker_b_blank: best.blank_sentence,
-      translation_vi: viTrans,
-      matched_form: best.matched_form,
-      is_inflected_blank: best.is_inflected_blank,
-      art_sentence: artS,
-      art_ans: artAns,
-      art_note: artNote,
-    };
+    return out;
+  }
+
+  async function resolveCorpusVariants(w) {
+    const word = String(w.word || "").trim();
+    if (!word || word.includes(" ")) return [];
+    const tatoCands = await fetchTatoebaSentences(word);
+    const combined = [...tatoCands];
+    if (selectTopCorpusSentences(w, combined, 5).length < 3) {
+      const wiktCands = await fetchWiktionaryQuizSentences(word);
+      combined.push(...wiktCands);
+    }
+    return selectTopCorpusSentences(w, combined, 5);
+  }
+
+  function extractCachedVariants(cacheObj, wk) {
+    const raw = cacheObj[wk];
+    if (!raw) return [];
+    if (Array.isArray(raw.variants)) return raw.variants;
+    if (raw.speaker_b_full) return [raw];
+    return [];
+  }
+
+  async function pickFreshVariant(variants, recentSentences) {
+    if (!variants || !variants.length) {
+      return {
+        source: "none",
+        speaker_a: "",
+        speaker_b_full: "",
+        speaker_b_blank: "",
+        translation_vi: "",
+        matched_form: "",
+        is_inflected_blank: false,
+        art_sentence: "",
+        art_ans: "",
+        art_note: "",
+      };
+    }
+    const recentSet = new Set(recentSentences || []);
+    const unseen = variants.filter((v) => !recentSet.has(normQuizSentence(v.speaker_b_full)));
+    let chosen;
+    if (unseen.length) {
+      chosen = unseen[Math.floor(Math.random() * unseen.length)];
+    } else {
+      const posMap = new Map((recentSentences || []).map((s, i) => [s, i]));
+      chosen = [...variants].sort(
+        (a, b) => (posMap.get(normQuizSentence(a.speaker_b_full)) ?? -1) - (posMap.get(normQuizSentence(b.speaker_b_full)) ?? -1)
+      )[0];
+    }
+    let cacheUpdated = false;
+    if (chosen.source === "corpus" && !chosen.translation_vi) {
+      const vi = await fetchMyMemory(chosen.speaker_b_full, "vi", "de");
+      if (vi) {
+        chosen.translation_vi = vi;
+        cacheUpdated = true;
+      }
+    }
+    return { item: { ...chosen }, cacheUpdated };
   }
 
   async function resolveQuizItemsBatch(words, level, settings) {
     const lvl = level === "B2-C1" ? "B2-C1" : "B1-B2";
-    const resolved = {};
+    const hist = readQuizHistory();
+    const recentSentsSet = new Set(hist.recent_sentences);
     const cache = readStorage(KEYS.quizCorpusCache, {});
     let cacheDirty = false;
-    let uncachedWords = [];
+    const variantsByKey = {};
+    let wordsNeedingFetch = [];
 
     for (const w of words) {
       const wStr = String(w.word || "").trim();
       const wk = wStr.toLowerCase();
-      if (!wk || resolved[wk]) continue;
-      const bankEntry = QUIZ_DIALOGUE_BANK[wk]?.[lvl];
-      if (bankEntry) {
-        const spBFull = bankEntry.b;
-        const esc = wStr.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        const wbPat = new RegExp(`\\b${esc}\\b`, "i");
-        const spBBlank = wbPat.test(spBFull)
-          ? spBFull.replace(wbPat, "_____")
-          : spBFull.replace(new RegExp(esc, "i"), "_____");
-        resolved[wk] = {
-          source: "bank",
-          speaker_a: bankEntry.a,
-          speaker_b_full: spBFull,
-          speaker_b_blank: spBBlank,
-          translation_vi: bankEntry.vi,
-          matched_form: wStr,
-          is_inflected_blank: false,
-          art_sentence: bankEntry.art_s || "",
-          art_ans: bankEntry.art_ans || "",
-          art_note: bankEntry.art_note || "",
-        };
-        continue;
+      if (!wk || variantsByKey[wk]) continue;
+      const pool = [...buildBankVariants(w, lvl)];
+      // Support both new `wk` key and legacy `${lvl}:${wk}` key seamlessly
+      const cachedList = [
+        ...extractCachedVariants(cache, wk),
+        ...extractCachedVariants(cache, `B1-B2:${wk}`),
+        ...extractCachedVariants(cache, `B2-C1:${wk}`),
+      ];
+      const existingNorms = new Set(pool.map((v) => normQuizSentence(v.speaker_b_full)));
+      for (const cv of cachedList) {
+        const ns = normQuizSentence(cv.speaker_b_full);
+        if (ns && !existingNorms.has(ns)) {
+          pool.push(cv);
+          existingNorms.add(ns);
+        }
       }
-      const cacheKey = `${lvl}:${wk}`;
-      if (cache[cacheKey]) {
-        resolved[wk] = cache[cacheKey];
-        continue;
+      variantsByKey[wk] = pool;
+      const hasUnseen = pool.some((v) => !recentSentsSet.has(normQuizSentence(v.speaker_b_full)));
+      if ((!pool.length || !hasUnseen) && !wStr.includes(" ") && !extractCachedVariants(cache, wk).length) {
+        wordsNeedingFetch.push(w);
       }
-      uncachedWords.push(w);
     }
 
-    if (uncachedWords.length && settings?.gemini_api_key) {
-      const gemItems = await fetchGeminiQuizBatch(uncachedWords, lvl, settings.gemini_api_key);
+    if (wordsNeedingFetch.length && settings?.gemini_api_key) {
+      const gemItems = await fetchGeminiQuizBatch(wordsNeedingFetch, lvl, settings.gemini_api_key);
       const stillMissing = [];
-      for (const w of uncachedWords) {
+      for (const w of wordsNeedingFetch) {
         const wk = String(w.word || "").trim().toLowerCase();
         if (gemItems[wk]) {
-          resolved[wk] = gemItems[wk];
-          cache[`${lvl}:${wk}`] = gemItems[wk];
+          const curArr = extractCachedVariants(cache, wk);
+          cache[wk] = { variants: [...curArr, gemItems[wk]].slice(0, 6) };
+          variantsByKey[wk].push(gemItems[wk]);
           cacheDirty = true;
         } else {
           stillMissing.push(w);
         }
       }
-      uncachedWords = stillMissing;
+      wordsNeedingFetch = stillMissing;
     }
 
-    const singleUncached = uncachedWords.filter((w) => !String(w.word || "").trim().includes(" "));
+    const singleUncached = wordsNeedingFetch.filter((w) => !String(w.word || "").trim().includes(" "));
     if (singleUncached.length) {
-      const results = await Promise.all(
-        singleUncached.map(async (w) => {
-          const wk = String(w.word || "").trim().toLowerCase();
-          const item = await resolveSingleCorpusItem(w);
-          return [wk, item];
-        })
+      const fetched = await Promise.all(
+        singleUncached.map(async (w) => [String(w.word || "").trim().toLowerCase(), await resolveCorpusVariants(w)])
       );
-      for (const [wk, item] of results) {
-        if (item) {
-          resolved[wk] = item;
-          cache[`${lvl}:${wk}`] = item;
+      for (const [wk, cItems] of fetched) {
+        if (!cItems.length) continue;
+        const existingNorms = new Set((variantsByKey[wk] || []).map((v) => normQuizSentence(v.speaker_b_full)));
+        const freshItems = cItems.filter((ci) => !existingNorms.has(normQuizSentence(ci.speaker_b_full)));
+        if (freshItems.length) {
+          const curArr = extractCachedVariants(cache, wk);
+          cache[wk] = { variants: [...curArr, ...freshItems].slice(0, 6) };
+          variantsByKey[wk] = [...(variantsByKey[wk] || []), ...freshItems];
           cacheDirty = true;
         }
       }
+    }
+
+    const resolved = {};
+    for (const w of words) {
+      const wk = String(w.word || "").trim().toLowerCase();
+      if (!wk || resolved[wk]) continue;
+      const picked = await pickFreshVariant(variantsByKey[wk] || [], hist.recent_sentences);
+      if (picked.cacheUpdated) cacheDirty = true;
+      resolved[wk] = picked.item;
     }
 
     if (cacheDirty) {
@@ -2247,27 +2408,180 @@ Trả về ĐÚNG 1 JSON object hợp lệ:
       writeStorage(KEYS.quizCorpusCache, pruned);
     }
 
-    for (const w of words) {
-      const wk = String(w.word || "").trim().toLowerCase();
-      if (wk && !resolved[wk]) {
-        resolved[wk] = {
-          source: "none",
-          speaker_a: "",
-          speaker_b_full: "",
-          speaker_b_blank: "",
-          translation_vi: "",
-          matched_form: "",
-          is_inflected_blank: false,
-          art_sentence: "",
-          art_ans: "",
-          art_note: "",
-        };
-      }
-    }
     return resolved;
   }
 
-  async function generateQuiz(mode = "dialogue", count = 8, level = "B1-B2") {
+  function buildQuestionForType(idx, qType, w, lvl, dlg, posWordsPool, posMeaningsPool, shownSentences) {
+    const [role] = classifyStoryWord(w);
+    const target = String(w.word || "").trim();
+
+    if (qType === "article" && ["der", "die", "das"].includes(w.article) && !target.includes(" ")) {
+      let artS = dlg.art_sentence || "";
+      let artAns = dlg.art_ans || "";
+      let artNote = dlg.art_note || "";
+      if (!artS || !artAns) {
+        const recentSents = new Set(readQuizHistory().recent_sentences);
+        const unusedFrames = QUIZ_UNIVERSAL_ARTICLE_FRAMES.filter(
+          (fr) => !recentSents.has(normQuizSentence(fr[0].replace(/\{word\}/g, target)))
+        );
+        const poolFrames = unusedFrames.length ? unusedFrames : QUIZ_UNIVERSAL_ARTICLE_FRAMES;
+        const [tplFrame, kase] = poolFrames[Math.floor(Math.random() * poolFrames.length)];
+        artS = tplFrame.replace(/\{word\}/g, target);
+        artAns = declineNoun(w.article, target, kase, true).split(" ")[0];
+        const caseLabel = { nom: "Nominativ", akk: "Akkusativ", dat: "Dativ" }[kase] || kase;
+        artNote = `Danh từ '${w.article} ${target}' ở cách ${caseLabel} dùng mạo từ '${artAns}'.`;
+      }
+      const allCases = ["der", "die", "das", "den", "dem"];
+      const distractors = shuffle(allCases.filter((o) => o !== artAns)).slice(0, 3);
+      const options = shuffle([artAns, ...distractors]);
+      const fullS = artS.replace("_____", artAns);
+      shownSentences.push(fullS);
+      return {
+        id: idx,
+        type: "article",
+        level: lvl,
+        word_id: w.id,
+        prompt: "Chọn mạo từ đúng ngữ pháp và đúng cách trong câu thực tế sau:",
+        sentence_blank: artS,
+        sentence_full: fullS,
+        word: target,
+        meaning_vi: w.meaning_vi,
+        translation_vi: dlg.translation_vi || "",
+        grammar_note: artNote,
+        options,
+        answer: artAns,
+        mnemonic: w.mnemonic || "",
+      };
+    }
+
+    if (qType === "listening") {
+      const hasArt = ["der", "die", "das"].includes(w.article);
+      const reqArt = Boolean(lvl === "B2-C1" && hasArt);
+      const expected = reqArt ? `${w.article} ${target}` : target;
+      const spA = dlg.speaker_a || "";
+      const spB = dlg.speaker_b_full || "";
+      const audioDialogue = spA && spB ? `${spA} ${spB}` : spB ? spB : target;
+      const transcript = spA && spB ? `A: ${spA}\nB: ${spB}` : spB ? spB : target;
+      if (spB) shownSentences.push(spB);
+      return {
+        id: idx,
+        type: "listening",
+        level: lvl,
+        word_id: w.id,
+        prompt: reqArt
+          ? "Nghe đoạn hội thoại tiếng Đức (không hiện chữ) và gõ lại mạo từ gốc (der/die/das) + từ mục tiêu:"
+          : "Nghe câu/hội thoại tiếng Đức (không hiện chữ) và gõ lại chính xác từ mục tiêu:",
+        audio_dialogue: audioDialogue,
+        audio_target: target,
+        dialogue_transcript: transcript,
+        translation_vi: dlg.translation_vi || "",
+        word: target,
+        article: w.article || "",
+        meaning_vi: w.meaning_vi,
+        require_article: reqArt,
+        speed: lvl === "B2-C1" ? 1.05 : 0.95,
+        answer: expected,
+        mnemonic: w.mnemonic || "",
+      };
+    }
+
+    if (qType === "flashcard") {
+      if (dlg.speaker_b_full) shownSentences.push(dlg.speaker_b_full);
+      return {
+        id: idx,
+        type: "flashcard",
+        level: lvl,
+        word_id: w.id,
+        word: target,
+        article: w.article || "",
+        ipa: w.ipa || "",
+        meaning_vi: w.meaning_vi,
+        mnemonic: w.mnemonic || "",
+        context_de: dlg.speaker_b_full || "",
+        context_vi: dlg.translation_vi || "",
+      };
+    }
+
+    if (qType === "dialogue" && dlg.source !== "none" && dlg.speaker_b_blank) {
+      const requireTyping = Boolean(lvl === "B2-C1" && idx % 2 === 1);
+      const isInflected = Boolean(dlg.is_inflected_blank);
+      const matchedForm = dlg.matched_form || target;
+      const acceptedAnswers = [target];
+      if (matchedForm && matchedForm.toLowerCase() !== target.toLowerCase()) {
+        acceptedAnswers.push(matchedForm);
+      }
+
+      let options = [];
+      if (!requireTyping) {
+        const samePos = posWordsPool[role].filter((x) => x.toLowerCase() !== target.toLowerCase());
+        const fallbackPool = Object.values(posWordsPool).flat().filter((x) => x.toLowerCase() !== target.toLowerCase());
+        const pool = samePos.length >= 3 ? samePos : Array.from(new Set([...samePos, ...fallbackPool]));
+        options = shuffle([target, ...shuffle(pool).slice(0, 3)]);
+      }
+
+      const hasSpeakerA = Boolean(dlg.speaker_a);
+      let promptStr = "Chọn từ tiếng Đức tự nhiên nhất để hoàn thành đoạn hội thoại:";
+      if (requireTyping) {
+        promptStr = hasSpeakerA
+          ? "Tự gõ từ tiếng Đức phù hợp nhất để hoàn thành đoạn hội thoại:"
+          : "Tự gõ từ tiếng Đức phù hợp nhất để hoàn thành câu thực tế sau:";
+      } else if (isInflected) {
+        promptStr = "Chọn từ gốc (Grundform) phù hợp nhất với ngữ cảnh câu thực tế sau:";
+      } else if (!hasSpeakerA) {
+        promptStr = "Chọn từ tiếng Đức tự nhiên nhất để hoàn thành câu thực tế sau:";
+      }
+
+      shownSentences.push(dlg.speaker_b_full);
+      return {
+        id: idx,
+        type: "dialogue",
+        level: lvl,
+        word_id: w.id,
+        word: target,
+        article: w.article || "",
+        prompt: promptStr,
+        speaker_a: dlg.speaker_a || "",
+        speaker_b_blank: dlg.speaker_b_blank,
+        speaker_b_full: dlg.speaker_b_full,
+        translation_vi: dlg.translation_vi || "",
+        meaning_vi: w.meaning_vi,
+        matched_form: matchedForm,
+        is_inflected_blank: isInflected,
+        accepted_answers: acceptedAnswers,
+        require_typing: requireTyping,
+        options,
+        answer: target,
+        mnemonic: w.mnemonic || "",
+      };
+    }
+
+    // Meaning question (explicit or safe fallback)
+    const samePos = posMeaningsPool[role].filter((m) => m.toLowerCase() !== w.meaning_vi.toLowerCase());
+    const fallbackPool = Object.values(posMeaningsPool).flat().filter((m) => m.toLowerCase() !== w.meaning_vi.toLowerCase());
+    const pool = samePos.length >= 3 ? samePos : Array.from(new Set([...samePos, ...fallbackPool]));
+    const optionsM = shuffle([w.meaning_vi, ...shuffle(pool).slice(0, 3)]);
+    const hasCtx = qType === "meaning" && dlg.source && dlg.source !== "none" && Boolean(dlg.speaker_b_full);
+    if (hasCtx) shownSentences.push(dlg.speaker_b_full);
+    return {
+      id: idx,
+      type: "meaning",
+      level: lvl,
+      word_id: w.id,
+      prompt: hasCtx
+        ? "Dựa vào câu hội thoại thực tế dưới đây, từ được nhấn mạnh có nghĩa là gì?"
+        : "Chọn nghĩa tiếng Việt chính xác của từ sau:",
+      word: target,
+      article: w.article || "",
+      speaker_a: hasCtx ? dlg.speaker_a : "",
+      speaker_b_full: hasCtx ? dlg.speaker_b_full : target,
+      translation_vi: hasCtx ? dlg.translation_vi : "",
+      options: optionsM,
+      answer: w.meaning_vi,
+      mnemonic: w.mnemonic || "",
+    };
+  }
+
+  async function generateQuiz(mode = "mixed", count = 8, level = "B1-B2") {
     const savedWords = readStorage(KEYS.words, []);
     if (!savedWords.length) {
       return {
@@ -2280,11 +2594,8 @@ Trả về ĐÚNG 1 JSON object hợp lệ:
     const dict = await loadCuratedDictionary();
     const lvl = level === "B2-C1" ? "B2-C1" : "B1-B2";
     const limit = Math.max(1, Math.min(20, Number(count || 8)));
-    const prioritized = [...savedWords].sort(
-      (a, b) => Number(a.mastery || 0) - Number(b.mastery || 0) || Number(a.times_reviewed || 0) - Number(b.times_reviewed || 0)
-    );
-
     const settings = getSettings(true);
+
     const posWordsPool = { noun: [], verb: [], adj: [], adv: [] };
     const posMeaningsPool = { noun: [], verb: [], adj: [], adv: [] };
     for (const src of [...savedWords, ...dict]) {
@@ -2295,249 +2606,89 @@ Trả về ĐÚNG 1 JSON object hợp lệ:
       if (mt && !posMeaningsPool[role].includes(mt)) posMeaningsPool[role].push(mt);
     }
 
+    const shownSentences = [];
+
     if (mode === "article") {
-      let nouns = prioritized.filter((w) => ["der", "die", "das"].includes(w.article) && !String(w.word || "").trim().includes(" "));
+      let nouns = savedWords.filter((w) => ["der", "die", "das"].includes(w.article) && !String(w.word || "").trim().includes(" "));
       let msg = "";
       if (!nouns.length) {
         nouns = dict.filter((c) => ["der", "die", "das"].includes(c.article)).slice(0, limit).map((c) => ({ ...c, id: null }));
         msg = "Bạn chưa lưu danh từ nào có der/die/das, nên hệ thống dùng tạm danh từ mẫu để bạn luyện tập.";
       }
-      const chosen = shuffle(nouns.slice(0, limit));
+      const chosen = pickDiverseQuizWords(nouns, limit);
       const resolvedMap = await resolveQuizItemsBatch(chosen, lvl, settings);
-      return {
-        mode,
-        level: lvl,
-        message: msg,
-        questions: chosen.map((w, idx) => {
-          const dlg = resolvedMap[String(w.word || "").trim().toLowerCase()] || {};
-          let artS = dlg.art_sentence || "";
-          let artAns = dlg.art_ans || "";
-          let artNote = dlg.art_note || "";
-          if (!artS || !artAns) {
-            const [tplFrame, kase] = QUIZ_UNIVERSAL_ARTICLE_FRAMES[Math.floor(Math.random() * QUIZ_UNIVERSAL_ARTICLE_FRAMES.length)];
-            artS = tplFrame.replace(/\{word\}/g, w.word);
-            artAns = declineNoun(w.article, w.word, kase, true).split(" ")[0];
-            const caseLabel = { nom: "Nominativ", akk: "Akkusativ", dat: "Dativ" }[kase] || kase;
-            artNote = `Danh từ '${w.article} ${w.word}' ở cách ${caseLabel} dùng mạo từ '${artAns}'.`;
-          }
-          const allCases = ["der", "die", "das", "den", "dem"];
-          const distractors = shuffle(allCases.filter((o) => o !== artAns)).slice(0, 3);
-          const options = shuffle([artAns, ...distractors]);
-          return {
-            id: idx + 1,
-            type: "article",
-            level: lvl,
-            word_id: w.id,
-            prompt: "Chọn mạo từ đúng ngữ pháp và đúng cách trong câu thực tế sau:",
-            sentence_blank: artS,
-            sentence_full: artS.replace("_____", artAns),
-            word: w.word,
-            meaning_vi: w.meaning_vi,
-            translation_vi: dlg.translation_vi || "",
-            grammar_note: artNote,
-            options,
-            answer: artAns,
-            mnemonic: w.mnemonic || "",
-          };
-        }),
-      };
+      const questions = chosen.map((w, idx) =>
+        buildQuestionForType(
+          idx + 1,
+          "article",
+          w,
+          lvl,
+          resolvedMap[String(w.word || "").trim().toLowerCase()] || {},
+          posWordsPool,
+          posMeaningsPool,
+          shownSentences
+        )
+      );
+      recordQuizHistory(chosen, shownSentences, savedWords.length);
+      return { mode, level: lvl, message: msg, questions };
     }
 
-    if (mode === "listening") {
-      const chosen = shuffle(prioritized.slice(0, limit));
+    if (["listening", "flashcard", "meaning", "dialogue"].includes(mode)) {
+      const chosen = pickDiverseQuizWords(savedWords, limit);
       const resolvedMap = await resolveQuizItemsBatch(chosen, lvl, settings);
-      return {
-        mode,
-        level: lvl,
-        message: "",
-        questions: chosen.map((w, idx) => {
-          const dlg = resolvedMap[String(w.word || "").trim().toLowerCase()] || {};
-          const hasArt = ["der", "die", "das"].includes(w.article);
-          const reqArt = Boolean(lvl === "B2-C1" && hasArt);
-          const expected = reqArt ? `${w.article} ${w.word}` : w.word;
-          const spA = dlg.speaker_a || "";
-          const spB = dlg.speaker_b_full || "";
-          const audioDialogue = spA && spB ? `${spA} ${spB}` : spB ? spB : w.word;
-          const transcript = spA && spB ? `A: ${spA}\nB: ${spB}` : spB ? spB : w.word;
-          return {
-            id: idx + 1,
-            type: "listening",
-            level: lvl,
-            word_id: w.id,
-            prompt: reqArt
-              ? "Nghe đoạn hội thoại tiếng Đức (không hiện chữ) và gõ lại mạo từ gốc (der/die/das) + từ mục tiêu:"
-              : "Nghe câu/hội thoại tiếng Đức (không hiện chữ) và gõ lại chính xác từ mục tiêu:",
-            audio_dialogue: audioDialogue,
-            audio_target: w.word,
-            dialogue_transcript: transcript,
-            translation_vi: dlg.translation_vi || "",
-            word: w.word,
-            article: w.article || "",
-            meaning_vi: w.meaning_vi,
-            require_article: reqArt,
-            speed: lvl === "B2-C1" ? 1.05 : 0.95,
-            answer: expected,
-            mnemonic: w.mnemonic || "",
-          };
-        }),
-      };
+      const questions = chosen.map((w, idx) =>
+        buildQuestionForType(
+          idx + 1,
+          mode,
+          w,
+          lvl,
+          resolvedMap[String(w.word || "").trim().toLowerCase()] || {},
+          posWordsPool,
+          posMeaningsPool,
+          shownSentences
+        )
+      );
+      recordQuizHistory(chosen, shownSentences, savedWords.length);
+      return { mode, level: lvl, message: "", questions };
     }
 
-    if (mode === "flashcard") {
-      const chosen = prioritized.slice(0, limit);
-      const resolvedMap = await resolveQuizItemsBatch(chosen, lvl, settings);
-      return {
-        mode,
-        level: lvl,
-        message: "",
-        questions: chosen.map((w, idx) => {
-          const dlg = resolvedMap[String(w.word || "").trim().toLowerCase()] || {};
-          return {
-            id: idx + 1,
-            type: "flashcard",
-            level: lvl,
-            word_id: w.id,
-            word: w.word,
-            article: w.article || "",
-            ipa: w.ipa || "",
-            meaning_vi: w.meaning_vi,
-            mnemonic: w.mnemonic || "",
-            context_de: dlg.speaker_b_full || "",
-            context_vi: dlg.translation_vi || "",
-          };
-        }),
-      };
+    // Default "mixed": diverse blend of dialogue, listening, article, and meaning
+    const chosen = pickDiverseQuizWords(savedWords, limit);
+    const resolvedMap = await resolveQuizItemsBatch(chosen, lvl, settings);
+    const nounIndices = chosen
+      .map((w, i) => (["der", "die", "das"].includes(w.article) && !String(w.word || "").trim().includes(" ") ? i : -1))
+      .filter((i) => i !== -1);
+    const assignedTypes = new Array(chosen.length).fill("");
+    const artQuota = chosen.length >= 4 ? Math.min(nounIndices.length, Math.max(1, Math.round(chosen.length * 0.2))) : 0;
+    for (const ni of nounIndices.slice(0, artQuota)) {
+      assignedTypes[ni] = "article";
+    }
+    const cycle = ["dialogue", "listening", "meaning", "dialogue", "listening", "dialogue"];
+    let cIdx = 0;
+    for (let i = 0; i < chosen.length; i += 1) {
+      if (!assignedTypes[i]) {
+        assignedTypes[i] = cycle[cIdx % cycle.length];
+        cIdx += 1;
+      }
     }
 
-    if (mode === "meaning") {
-      const chosen = shuffle(prioritized.slice(0, limit));
-      const resolvedMap = await resolveQuizItemsBatch(chosen, lvl, settings);
-      return {
-        mode: "meaning",
-        level: lvl,
-        message: "",
-        questions: chosen.map((w, idx) => {
-          const [role] = classifyStoryWord(w);
-          const dlg = resolvedMap[String(w.word || "").trim().toLowerCase()] || {};
-          const samePos = posMeaningsPool[role].filter((m) => m.toLowerCase() !== w.meaning_vi.toLowerCase());
-          const fallbackPool = Object.values(posMeaningsPool).flat().filter((m) => m.toLowerCase() !== w.meaning_vi.toLowerCase());
-          const pool = samePos.length >= 3 ? samePos : Array.from(new Set([...samePos, ...fallbackPool]));
-          const options = shuffle([w.meaning_vi, ...shuffle(pool).slice(0, 3)]);
-          const hasCtx = dlg.source && dlg.source !== "none" && Boolean(dlg.speaker_b_full);
-          return {
-            id: idx + 1,
-            type: "meaning",
-            level: lvl,
-            word_id: w.id,
-            prompt: hasCtx
-              ? "Dựa vào câu hội thoại thực tế dưới đây, từ được nhấn mạnh có nghĩa là gì?"
-              : "Chọn nghĩa tiếng Việt chính xác của từ sau:",
-            word: w.word,
-            article: w.article || "",
-            speaker_a: hasCtx ? dlg.speaker_a : "",
-            speaker_b_full: hasCtx ? dlg.speaker_b_full : w.word,
-            translation_vi: hasCtx ? dlg.translation_vi : "",
-            options,
-            answer: w.meaning_vi,
-            mnemonic: w.mnemonic || "",
-          };
-        }),
-      };
-    }
+    const questions = shuffle(
+      chosen.map((w, i) =>
+        buildQuestionForType(
+          i + 1,
+          assignedTypes[i],
+          w,
+          lvl,
+          resolvedMap[String(w.word || "").trim().toLowerCase()] || {},
+          posWordsPool,
+          posMeaningsPool,
+          shownSentences
+        )
+      )
+    ).map((q, i) => ({ ...q, id: i + 1 }));
 
-    // Default: "dialogue" - strictly authentic dialogues/corpus sentences, zero fake slots!
-    const candidatePool = prioritized.slice(0, Math.min(prioritized.length, limit + 6));
-    const resolvedMap = await resolveQuizItemsBatch(candidatePool, lvl, settings);
-    const authenticWords = candidatePool.filter(
-      (w) => (resolvedMap[String(w.word || "").trim().toLowerCase()]?.source || "none") !== "none"
-    );
-    const fallbackWords = candidatePool.filter(
-      (w) => (resolvedMap[String(w.word || "").trim().toLowerCase()]?.source || "none") === "none"
-    );
-    const chosen = shuffle([...authenticWords, ...fallbackWords].slice(0, limit));
-
-    return {
-      mode: "dialogue",
-      level: lvl,
-      message: "",
-      questions: chosen.map((w, idx) => {
-        const [role] = classifyStoryWord(w);
-        const target = String(w.word || "").trim();
-        const dlg = resolvedMap[target.toLowerCase()] || { source: "none" };
-
-        if (dlg.source === "none" || !dlg.speaker_b_blank) {
-          const samePos = posMeaningsPool[role].filter((m) => m.toLowerCase() !== w.meaning_vi.toLowerCase());
-          const fallbackPool = Object.values(posMeaningsPool).flat().filter((m) => m.toLowerCase() !== w.meaning_vi.toLowerCase());
-          const pool = samePos.length >= 3 ? samePos : Array.from(new Set([...samePos, ...fallbackPool]));
-          const optionsM = shuffle([w.meaning_vi, ...shuffle(pool).slice(0, 3)]);
-          return {
-            id: idx + 1,
-            type: "meaning",
-            level: lvl,
-            word_id: w.id,
-            prompt: "Chọn nghĩa tiếng Việt chính xác của từ sau:",
-            word: target,
-            article: w.article || "",
-            speaker_a: "",
-            speaker_b_full: target,
-            translation_vi: "",
-            options: optionsM,
-            answer: w.meaning_vi,
-            mnemonic: w.mnemonic || "",
-          };
-        }
-
-        const requireTyping = Boolean(lvl === "B2-C1" && idx % 2 === 0);
-        const isInflected = Boolean(dlg.is_inflected_blank);
-        const matchedForm = dlg.matched_form || target;
-        const acceptedAnswers = [target];
-        if (matchedForm && matchedForm.toLowerCase() !== target.toLowerCase()) {
-          acceptedAnswers.push(matchedForm);
-        }
-
-        let options = [];
-        if (!requireTyping) {
-          const samePos = posWordsPool[role].filter((x) => x.toLowerCase() !== target.toLowerCase());
-          const fallbackPool = Object.values(posWordsPool).flat().filter((x) => x.toLowerCase() !== target.toLowerCase());
-          const pool = samePos.length >= 3 ? samePos : Array.from(new Set([...samePos, ...fallbackPool]));
-          options = shuffle([target, ...shuffle(pool).slice(0, 3)]);
-        }
-
-        const hasSpeakerA = Boolean(dlg.speaker_a);
-        let promptStr = "Chọn từ tiếng Đức tự nhiên nhất để hoàn thành đoạn hội thoại:";
-        if (requireTyping) {
-          promptStr = hasSpeakerA
-            ? "Tự gõ từ tiếng Đức phù hợp nhất để hoàn thành đoạn hội thoại:"
-            : "Tự gõ từ tiếng Đức phù hợp nhất để hoàn thành câu thực tế sau:";
-        } else if (isInflected) {
-          promptStr = "Chọn từ gốc (Grundform) phù hợp nhất với ngữ cảnh câu thực tế sau:";
-        } else if (!hasSpeakerA) {
-          promptStr = "Chọn từ tiếng Đức tự nhiên nhất để hoàn thành câu thực tế sau:";
-        }
-
-        return {
-          id: idx + 1,
-          type: "dialogue",
-          level: lvl,
-          word_id: w.id,
-          word: target,
-          article: w.article || "",
-          prompt: promptStr,
-          speaker_a: dlg.speaker_a || "",
-          speaker_b_blank: dlg.speaker_b_blank,
-          speaker_b_full: dlg.speaker_b_full,
-          translation_vi: dlg.translation_vi || "",
-          meaning_vi: w.meaning_vi,
-          matched_form: matchedForm,
-          is_inflected_blank: isInflected,
-          accepted_answers: acceptedAnswers,
-          require_typing: requireTyping,
-          options,
-          answer: target,
-          mnemonic: w.mnemonic || "",
-        };
-      }),
-    };
+    recordQuizHistory(chosen, shownSentences, savedWords.length);
+    return { mode: "mixed", level: lvl, message: "", questions };
   }
 
   async function generateStory(payload) {
@@ -2742,7 +2893,7 @@ Trả về ĐÚNG 1 JSON object hợp lệ:
       if (cleanUrl === "/api/quiz/generate" && method === "POST") {
         const curSettings = getSettings(false);
         const lvl = body.level || curSettings.quiz_level || "B1-B2";
-        return generateQuiz(body.mode || "dialogue", body.count || 8, lvl);
+        return generateQuiz(body.mode || "mixed", body.count || 8, lvl);
       }
       if (cleanUrl === "/api/quiz/submit" && method === "POST") {
         const results = Array.isArray(body.results) ? body.results : [];

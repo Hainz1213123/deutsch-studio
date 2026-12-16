@@ -14,7 +14,7 @@ const state = {
   currentLookup: null,
   activeFilter: "all",
   quiz: {
-    mode: "dialogue",
+    mode: "mixed",
     level: "B1-B2",
     questions: [],
     index: 0,

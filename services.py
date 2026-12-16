@@ -1620,7 +1620,79 @@ _QUIZ_BAD_SUBSTRINGS = (
     "vergewaltig",
 )
 
-_QUIZ_CORPUS_CACHE: Dict[str, Dict[str, Any]] = {}
+_QUIZ_CORPUS_CACHE: Dict[str, List[Dict[str, Any]]] = {}
+_QUIZ_HISTORY: Dict[str, List[str]] = {
+    "recent_words": [],
+    "recent_sentences": [],
+}
+
+
+def _norm_quiz_sentence(sentence: str) -> str:
+    return re.sub(r"\s+", " ", str(sentence or "").strip().lower())
+
+
+def _pick_diverse_quiz_words(
+    words: List[Dict[str, Any]], count: int, total_vocab_size: Optional[int] = None
+) -> List[Dict[str, Any]]:
+    """Select diverse words avoiding recent repetitions while balancing review and mastery."""
+    if not words:
+        return []
+    recent_list = _QUIZ_HISTORY["recent_words"]
+    recent_set = set(recent_list)
+    fresh = [w for w in words if str(w.get("word", "")).strip().lower() not in recent_set]
+    recent = [w for w in words if str(w.get("word", "")).strip().lower() in recent_set]
+    pos_map = {wk: idx for idx, wk in enumerate(recent_list)}
+    recent.sort(key=lambda w: pos_map.get(str(w.get("word", "")).strip().lower(), 0))
+
+    low_mid = [w for w in fresh if int(w.get("mastery", 0)) <= 2]
+    high = [w for w in fresh if int(w.get("mastery", 0)) >= 3]
+    random.shuffle(low_mid)
+    random.shuffle(high)
+
+    low_quota = max(1, round(count * 0.75))
+    chosen: List[Dict[str, Any]] = []
+    chosen.extend(low_mid[:low_quota])
+    chosen_keys = {str(w.get("word", "")).strip().lower() for w in chosen}
+
+    remaining = count - len(chosen)
+    if remaining > 0 and high:
+        take_high = min(remaining, max(1, count - low_quota))
+        chosen.extend(high[:take_high])
+        chosen_keys.update(str(w.get("word", "")).strip().lower() for w in chosen)
+
+    for w in low_mid + high + recent:
+        if len(chosen) >= count:
+            break
+        wk = str(w.get("word", "")).strip().lower()
+        if wk and wk not in chosen_keys:
+            chosen.append(w)
+            chosen_keys.add(wk)
+
+    random.shuffle(chosen)
+    return chosen
+
+
+def _record_quiz_history(chosen_words: List[Dict[str, Any]], shown_sentences: List[str], vocab_size: int) -> None:
+    max_words = min(24, max(8, vocab_size - 2)) if vocab_size > 10 else max(1, vocab_size - 1)
+    rw = list(_QUIZ_HISTORY["recent_words"])
+    for w in chosen_words:
+        wk = str(w.get("word", "")).strip().lower()
+        if not wk:
+            continue
+        if wk in rw:
+            rw.remove(wk)
+        rw.append(wk)
+    _QUIZ_HISTORY["recent_words"] = rw[-max_words:]
+
+    rs = list(_QUIZ_HISTORY["recent_sentences"])
+    for s in shown_sentences:
+        ns = _norm_quiz_sentence(s)
+        if not ns:
+            continue
+        if ns in rs:
+            rs.remove(ns)
+        rs.append(ns)
+    _QUIZ_HISTORY["recent_sentences"] = rs[-48:]
 
 
 def _text_overlaps_saved_examples(candidate: str, saved_examples: Set[str]) -> bool:
@@ -1664,7 +1736,7 @@ def _fetch_tatoeba_sentences(word: str) -> List[Dict[str, str]]:
         return []
     url = (
         "https://api.tatoeba.org/unstable/sentences?"
-        f"lang=deu&q={urllib.parse.quote(q)}&word_count=6-20&sort=relevance&limit=10"
+        f"lang=deu&q={urllib.parse.quote(q)}&word_count=5-22&sort=relevance&limit=15"
     )
     data = _http_get_json(url, timeout=4.0)
     if not isinstance(data, dict):
@@ -1739,13 +1811,13 @@ def _fetch_wiktionary_quiz_sentences(word: str) -> List[Dict[str, str]]:
     return out
 
 
-def _select_best_corpus_sentence(
-    w: Dict[str, Any], candidates: List[Dict[str, str]]
-) -> Optional[Dict[str, Any]]:
-    """Select the cleanest natural sentence that contains a single contiguous blankable form of word."""
+def _select_top_corpus_sentences(
+    w: Dict[str, Any], candidates: List[Dict[str, str]], max_count: int = 5
+) -> List[Dict[str, Any]]:
+    """Select up to max_count distinct clean natural sentences containing one contiguous blankable target form."""
     word = str(w.get("word", "")).strip()
     if not word or " " in word:
-        return None
+        return []
     saved_examples = {
         re.sub(r"\s+", " ", str(ex.get("de", "")).strip().lower())
         for ex in (w.get("examples") or [])
@@ -1754,15 +1826,15 @@ def _select_best_corpus_sentence(
     is_noun = w.get("article") in ("der", "die", "das")
     w_lower = word.lower()
     stem = w_lower[:-2] if len(w_lower) > 5 and w_lower.endswith(("en", "er")) else w_lower
-
-    best_score = -1
-    best_item: Optional[Dict[str, Any]] = None
-
     exact_re = re.compile(r"(?<![A-Za-zÄÖÜäöüß])" + re.escape(word) + r"(?![A-Za-zÄÖÜäöüß])", re.IGNORECASE)
+
+    scored: List[Tuple[int, Dict[str, Any]]] = []
+    seen_norms: Set[str] = set()
 
     for cand in candidates:
         sent = cand.get("sentence_de", "").strip()
-        if not _is_clean_quiz_sentence(sent, saved_examples):
+        norm_s = _norm_quiz_sentence(sent)
+        if not norm_s or norm_s in seen_norms or not _is_clean_quiz_sentence(sent, saved_examples):
             continue
 
         matched_form = ""
@@ -1772,10 +1844,7 @@ def _select_best_corpus_sentence(
         m_exact = exact_re.search(sent)
         if m_exact:
             matched_form = m_exact.group(0)
-            if is_noun and matched_form and matched_form[0].isupper():
-                score = 110
-            else:
-                score = 100
+            score = 110 if (is_noun and matched_form and matched_form[0].isupper()) else 100
         else:
             span = (cand.get("span") or "").strip()
             if span and " " not in span:
@@ -1803,20 +1872,48 @@ def _select_best_corpus_sentence(
         if "?" in sent or "!" in sent:
             score += 5
 
-        if score > best_score:
-            blank_pat = re.compile(r"(?<![A-Za-zÄÖÜäöüß])" + re.escape(matched_form) + r"(?![A-Za-zÄÖÜäöüß])")
-            blanked = blank_pat.sub("_____", sent, count=1)
-            if "_____" not in blanked:
-                continue
-            best_score = score
-            best_item = {
-                "sentence_de": sent,
-                "blank_sentence": blanked,
-                "matched_form": matched_form,
-                "is_inflected_blank": is_inflected,
-            }
+        blank_pat = re.compile(r"(?<![A-Za-zÄÖÜäöüß])" + re.escape(matched_form) + r"(?![A-Za-zÄÖÜäöüß])")
+        blanked = blank_pat.sub("_____", sent, count=1)
+        if "_____" not in blanked:
+            continue
 
-    return best_item
+        seen_norms.add(norm_s)
+        art_s, art_ans, art_note = _extract_article_sentence_from_corpus(sent, w)
+        scored.append(
+            (
+                score,
+                {
+                    "source": "corpus",
+                    "speaker_a": "",
+                    "speaker_b_full": sent,
+                    "speaker_b_blank": blanked,
+                    "translation_vi": "",
+                    "matched_form": matched_form,
+                    "is_inflected_blank": is_inflected,
+                    "art_sentence": art_s,
+                    "art_ans": art_ans,
+                    "art_note": art_note,
+                },
+            )
+        )
+
+    scored.sort(key=lambda pair: pair[0], reverse=True)
+    return [pair[1] for pair in scored[:max_count]]
+
+
+def _select_best_corpus_sentence(
+    w: Dict[str, Any], candidates: List[Dict[str, str]]
+) -> Optional[Dict[str, Any]]:
+    top = _select_top_corpus_sentences(w, candidates, max_count=1)
+    if not top:
+        return None
+    it = top[0]
+    return {
+        "sentence_de": it["speaker_b_full"],
+        "blank_sentence": it["speaker_b_blank"],
+        "matched_form": it["matched_form"],
+        "is_inflected_blank": it["is_inflected_blank"],
+    }
 
 
 def _extract_article_sentence_from_corpus(sentence_de: str, w: Dict[str, Any]) -> Tuple[str, str, str]:
@@ -1906,31 +2003,85 @@ def _fetch_gemini_quiz_batch(
     return result
 
 
-def _resolve_single_corpus_item(w: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+def _build_bank_variants(w: Dict[str, Any], preferred_level: str) -> List[Dict[str, Any]]:
+    """Build variants from QUIZ_DIALOGUE_BANK across levels (preferred level first)."""
+    w_str = str(w.get("word", "")).strip()
+    w_key = w_str.lower()
+    entries_by_lvl = QUIZ_DIALOGUE_BANK.get(w_key, {})
+    if not entries_by_lvl:
+        return []
+    ordered_levels = [preferred_level] + [l for l in ("B1-B2", "B2-C1") if l != preferred_level]
+    out: List[Dict[str, Any]] = []
+    for l_key in ordered_levels:
+        entry = entries_by_lvl.get(l_key)
+        if not entry:
+            continue
+        sp_b_full = entry["b"]
+        pattern = re.compile(r"\b" + re.escape(w_str) + r"\b", re.IGNORECASE)
+        if pattern.search(sp_b_full):
+            sp_b_blank = pattern.sub("_____", sp_b_full, count=1)
+        else:
+            sp_b_blank = re.compile(re.escape(w_str), re.IGNORECASE).sub("_____", sp_b_full, count=1)
+        out.append(
+            {
+                "source": "bank",
+                "speaker_a": entry["a"],
+                "speaker_b_full": sp_b_full,
+                "speaker_b_blank": sp_b_blank,
+                "translation_vi": entry["vi"],
+                "matched_form": w_str,
+                "is_inflected_blank": False,
+                "art_sentence": entry.get("art_s", ""),
+                "art_ans": entry.get("art_ans", ""),
+                "art_note": entry.get("art_note", ""),
+            }
+        )
+    return out
+
+
+def _resolve_corpus_variants(w: Dict[str, Any]) -> List[Dict[str, Any]]:
     word = str(w.get("word", "")).strip()
     if not word or " " in word:
-        return None
+        return []
     tato_cands = _fetch_tatoeba_sentences(word)
-    best = _select_best_corpus_sentence(w, tato_cands)
-    if not best:
+    combined = list(tato_cands)
+    if len(_select_top_corpus_sentences(w, combined, max_count=5)) < 3:
         wikt_cands = _fetch_wiktionary_quiz_sentences(word)
-        best = _select_best_corpus_sentence(w, wikt_cands)
-    if not best:
-        return None
-    vi_trans = _fetch_mymemory(best["sentence_de"], "vi", "de")
-    art_s, art_ans, art_note = _extract_article_sentence_from_corpus(best["sentence_de"], w)
-    return {
-        "source": "corpus",
-        "speaker_a": "",
-        "speaker_b_full": best["sentence_de"],
-        "speaker_b_blank": best["blank_sentence"],
-        "translation_vi": vi_trans,
-        "matched_form": best["matched_form"],
-        "is_inflected_blank": best["is_inflected_blank"],
-        "art_sentence": art_s,
-        "art_ans": art_ans,
-        "art_note": art_note,
-    }
+        combined.extend(wikt_cands)
+    return _select_top_corpus_sentences(w, combined, max_count=5)
+
+
+def _pick_fresh_variant(variants: List[Dict[str, Any]], allow_translate: bool = True) -> Dict[str, Any]:
+    if not variants:
+        return {
+            "source": "none",
+            "speaker_a": "",
+            "speaker_b_full": "",
+            "speaker_b_blank": "",
+            "translation_vi": "",
+            "matched_form": "",
+            "is_inflected_blank": False,
+            "art_sentence": "",
+            "art_ans": "",
+            "art_note": "",
+        }
+    recent_set = set(_QUIZ_HISTORY["recent_sentences"])
+    unseen = [v for v in variants if _norm_quiz_sentence(v.get("speaker_b_full", "")) not in recent_set]
+    if unseen:
+        chosen = random.choice(unseen)
+    else:
+        pos_map = {s: i for i, s in enumerate(_QUIZ_HISTORY["recent_sentences"])}
+        ordered = sorted(
+            variants,
+            key=lambda v: pos_map.get(_norm_quiz_sentence(v.get("speaker_b_full", "")), -1),
+        )
+        chosen = ordered[0]
+
+    if allow_translate and chosen.get("source") == "corpus" and not chosen.get("translation_vi"):
+        vi = _fetch_mymemory(chosen["speaker_b_full"], "vi", "de")
+        if vi:
+            chosen["translation_vi"] = vi
+    return dict(chosen)
 
 
 def _resolve_quiz_items_batch(
@@ -1938,341 +2089,186 @@ def _resolve_quiz_items_batch(
     level: str,
     settings: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Dict[str, Any]]:
-    """Resolve authentic sentences for each word using: 1) Curated bank, 2) Gemini (optional), 3) Tatoeba/Wiktionary."""
+    """Resolve diverse non-repeating sentence variants per word (Bank + Cached Corpus + Live Gemini/Tatoeba/Wiktionary)."""
     lvl = "B2-C1" if level == "B2-C1" else "B1-B2"
-    resolved: Dict[str, Dict[str, Any]] = {}
-    uncached_words: List[Dict[str, Any]] = []
+    recent_sents = set(_QUIZ_HISTORY["recent_sentences"])
+    variants_by_key: Dict[str, List[Dict[str, Any]]] = {}
+    words_needing_fetch: List[Dict[str, Any]] = []
 
     for w in words:
         w_str = str(w.get("word", "")).strip()
         w_key = w_str.lower()
-        if not w_key or w_key in resolved:
+        if not w_key or w_key in variants_by_key:
             continue
-        bank_entry = QUIZ_DIALOGUE_BANK.get(w_key, {}).get(lvl)
-        if bank_entry:
-            sp_b_full = bank_entry["b"]
-            pattern = re.compile(r"\b" + re.escape(w_str) + r"\b", re.IGNORECASE)
-            if pattern.search(sp_b_full):
-                sp_b_blank = pattern.sub("_____", sp_b_full, count=1)
-            else:
-                sp_b_blank = re.compile(re.escape(w_str), re.IGNORECASE).sub("_____", sp_b_full, count=1)
-            resolved[w_key] = {
-                "source": "bank",
-                "speaker_a": bank_entry["a"],
-                "speaker_b_full": sp_b_full,
-                "speaker_b_blank": sp_b_blank,
-                "translation_vi": bank_entry["vi"],
-                "matched_form": w_str,
-                "is_inflected_blank": False,
-                "art_sentence": bank_entry.get("art_s", ""),
-                "art_ans": bank_entry.get("art_ans", ""),
-                "art_note": bank_entry.get("art_note", ""),
-            }
-            continue
+        pool: List[Dict[str, Any]] = []
+        pool.extend(_build_bank_variants(w, lvl))
+        cached_list = _QUIZ_CORPUS_CACHE.get(w_key, [])
+        existing_norms = {_norm_quiz_sentence(v.get("speaker_b_full", "")) for v in pool}
+        for cv in cached_list:
+            ns = _norm_quiz_sentence(cv.get("speaker_b_full", ""))
+            if ns and ns not in existing_norms:
+                pool.append(cv)
+                existing_norms.add(ns)
 
-        cache_key = f"{lvl}:{w_key}"
-        if cache_key in _QUIZ_CORPUS_CACHE:
-            resolved[w_key] = _QUIZ_CORPUS_CACHE[cache_key]
-            continue
+        variants_by_key[w_key] = pool
+        has_unseen = any(_norm_quiz_sentence(v.get("speaker_b_full", "")) not in recent_sents for v in pool)
+        if (not pool or not has_unseen) and " " not in w_str and not cached_list:
+            words_needing_fetch.append(w)
 
-        uncached_words.append(w)
-
-    if uncached_words and settings and settings.get("gemini_api_key"):
-        gem_items = _fetch_gemini_quiz_batch(uncached_words, lvl, str(settings["gemini_api_key"]))
+    if words_needing_fetch and settings and settings.get("gemini_api_key"):
+        gem_items = _fetch_gemini_quiz_batch(words_needing_fetch, lvl, str(settings["gemini_api_key"]))
         still_missing: List[Dict[str, Any]] = []
-        for w in uncached_words:
+        for w in words_needing_fetch:
             wk = str(w["word"]).strip().lower()
             if wk in gem_items:
-                resolved[wk] = gem_items[wk]
-                _QUIZ_CORPUS_CACHE[f"{lvl}:{wk}"] = gem_items[wk]
+                item = gem_items[wk]
+                _QUIZ_CORPUS_CACHE.setdefault(wk, []).append(item)
+                variants_by_key[wk].append(item)
             else:
                 still_missing.append(w)
-        uncached_words = still_missing
+        words_needing_fetch = still_missing
 
-    single_uncached = [w for w in uncached_words if " " not in str(w.get("word", "")).strip()]
+    single_uncached = [w for w in words_needing_fetch if " " not in str(w.get("word", "")).strip()]
     if single_uncached:
         with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
             future_map = {
-                pool.submit(_resolve_single_corpus_item, w): str(w["word"]).strip().lower()
+                pool.submit(_resolve_corpus_variants, w): str(w["word"]).strip().lower()
                 for w in single_uncached
             }
             for fut, wk in future_map.items():
                 try:
-                    item = fut.result(timeout=6.0)
+                    c_items = fut.result(timeout=6.0)
                 except Exception:
-                    item = None
-                if item:
-                    resolved[wk] = item
-                    _QUIZ_CORPUS_CACHE[f"{lvl}:{wk}"] = item
+                    c_items = []
+                if c_items:
+                    existing_norms = {_norm_quiz_sentence(v.get("speaker_b_full", "")) for v in variants_by_key.get(wk, [])}
+                    fresh_items = [ci for ci in c_items if _norm_quiz_sentence(ci["speaker_b_full"]) not in existing_norms]
+                    if fresh_items:
+                        _QUIZ_CORPUS_CACHE.setdefault(wk, []).extend(fresh_items)
+                        variants_by_key.setdefault(wk, []).extend(fresh_items)
 
+    resolved: Dict[str, Dict[str, Any]] = {}
     for w in words:
         wk = str(w.get("word", "")).strip().lower()
         if wk and wk not in resolved:
-            resolved[wk] = {
-                "source": "none",
-                "speaker_a": "",
-                "speaker_b_full": "",
-                "speaker_b_blank": "",
-                "translation_vi": "",
-                "matched_form": "",
-                "is_inflected_blank": False,
-                "art_sentence": "",
-                "art_ans": "",
-                "art_note": "",
-            }
-
+            resolved[wk] = _pick_fresh_variant(variants_by_key.get(wk, []))
     return resolved
 
 
-def generate_quiz(
-    saved_words: List[Dict[str, Any]],
-    mode: str = "dialogue",
-    count: int = 8,
-    level: str = "B1-B2",
-    settings: Optional[Dict[str, Any]] = None,
+def _build_question_for_type(
+    idx: int,
+    q_type: str,
+    w: Dict[str, Any],
+    lvl: str,
+    dlg: Dict[str, Any],
+    pos_words_pool: Dict[str, List[str]],
+    pos_meanings_pool: Dict[str, List[str]],
+    shown_sentences: List[str],
 ) -> Dict[str, Any]:
-    """Generate challenging everyday German conversation quizzes with zero question-side hints."""
-    if not saved_words:
+    """Build a single clean quiz question of q_type for word w."""
+    role, _ = _classify_story_word(w)
+    target = str(w["word"]).strip()
+
+    if q_type == "article" and w.get("article") in ("der", "die", "das") and " " not in target:
+        art_s = dlg.get("art_sentence", "")
+        art_ans = dlg.get("art_ans", "")
+        art_note = dlg.get("art_note", "")
+        if not art_s or not art_ans:
+            recent_sents = set(_QUIZ_HISTORY["recent_sentences"])
+            unused_frames = [
+                fr for fr in QUIZ_UNIVERSAL_ARTICLE_FRAMES
+                if _norm_quiz_sentence(fr[0].format(word=target)) not in recent_sents
+            ]
+            tpl_frame, kase = random.choice(unused_frames or QUIZ_UNIVERSAL_ARTICLE_FRAMES)
+            art_s = tpl_frame.format(word=target)
+            art_ans = _decline_noun(w["article"], target, kase, definite=True).split(" ", 1)[0]
+            case_label = {"nom": "Nominativ", "akk": "Akkusativ", "dat": "Dativ"}.get(kase, kase)
+            art_note = f"Danh từ '{w['article']} {target}' ở cách {case_label} dùng mạo từ '{art_ans}'."
+        all_cases = ["der", "die", "das", "den", "dem"]
+        distractors = [opt for opt in all_cases if opt != art_ans]
+        random.shuffle(distractors)
+        options = [art_ans] + distractors[:3]
+        random.shuffle(options)
+        full_s = art_s.replace("_____", art_ans, 1)
+        shown_sentences.append(full_s)
         return {
-            "mode": mode,
-            "level": level,
-            "questions": [],
-            "message": "Sổ từ của bạn đang trống. Hãy tra và lưu ít nhất 1 từ trước khi làm Quiz nhé!",
+            "id": idx,
+            "type": "article",
+            "level": lvl,
+            "word_id": w.get("id"),
+            "prompt": "Chọn mạo từ đúng ngữ pháp và đúng cách trong câu thực tế sau:",
+            "sentence_blank": art_s,
+            "sentence_full": full_s,
+            "word": target,
+            "meaning_vi": w["meaning_vi"],
+            "translation_vi": dlg.get("translation_vi", ""),
+            "grammar_note": art_note,
+            "options": options,
+            "answer": art_ans,
+            "mnemonic": w.get("mnemonic", ""),
         }
 
-    lvl = "B2-C1" if level == "B2-C1" else "B1-B2"
-    count = max(1, min(20, int(count)))
-    prioritized = sorted(
-        saved_words,
-        key=lambda w: (int(w.get("mastery", 0)), int(w.get("times_reviewed", 0))),
-    )
-
-    # Group same-POS SINGLE-WORD distractors so multi-word phrases never pollute options
-    pos_words_pool: Dict[str, List[str]] = {"noun": [], "verb": [], "adj": [], "adv": []}
-    pos_meanings_pool: Dict[str, List[str]] = {"noun": [], "verb": [], "adj": [], "adv": []}
-    for src in list(saved_words) + list(CURATED_DICTIONARY):
-        role, _ = _classify_story_word(src)
-        w_txt = str(src.get("word", "")).strip()
-        m_txt = str(src.get("meaning_vi", "")).strip()
-        if w_txt and " " not in w_txt and w_txt not in pos_words_pool[role]:
-            pos_words_pool[role].append(w_txt)
-        if m_txt and m_txt not in pos_meanings_pool[role]:
-            pos_meanings_pool[role].append(m_txt)
-
-    questions: List[Dict[str, Any]] = []
-
-    if mode == "article":
-        nouns = [w for w in prioritized if w.get("article") in ("der", "die", "das") and " " not in str(w.get("word", "")).strip()]
-        practice_note = ""
-        if not nouns:
-            nouns = [
-                {**c, "id": None}
-                for c in CURATED_DICTIONARY
-                if c.get("article") in ("der", "die", "das")
-            ][:count]
-            practice_note = "Bạn chưa lưu danh từ nào có der/die/das, nên hệ thống dùng tạm danh từ mẫu để bạn luyện tập."
-        chosen = nouns[:count]
-        random.shuffle(chosen)
-        resolved_map = _resolve_quiz_items_batch(chosen, lvl, settings)
-        for idx, w in enumerate(chosen, start=1):
-            dlg = resolved_map.get(str(w["word"]).strip().lower(), {})
-            art_s = dlg.get("art_sentence", "")
-            art_ans = dlg.get("art_ans", "")
-            art_note = dlg.get("art_note", "")
-            if not art_s or not art_ans:
-                tpl_frame, kase = random.choice(QUIZ_UNIVERSAL_ARTICLE_FRAMES)
-                art_s = tpl_frame.format(word=w["word"])
-                art_ans = _decline_noun(w["article"], w["word"], kase, definite=True).split(" ", 1)[0]
-                case_label = {"nom": "Nominativ", "akk": "Akkusativ", "dat": "Dativ"}.get(kase, kase)
-                art_note = f"Danh từ '{w['article']} {w['word']}' ở cách {case_label} dùng mạo từ '{art_ans}'."
-            all_cases = ["der", "die", "das", "den", "dem"]
-            distractors = [opt for opt in all_cases if opt != art_ans]
-            random.shuffle(distractors)
-            options = [art_ans] + distractors[:3]
-            random.shuffle(options)
-
-            questions.append(
-                {
-                    "id": idx,
-                    "type": "article",
-                    "level": lvl,
-                    "word_id": w.get("id"),
-                    "prompt": "Chọn mạo từ đúng ngữ pháp và đúng cách trong câu thực tế sau:",
-                    "sentence_blank": art_s,
-                    "sentence_full": art_s.replace("_____", art_ans, 1),
-                    "word": w["word"],
-                    "meaning_vi": w["meaning_vi"],
-                    "translation_vi": dlg.get("translation_vi", ""),
-                    "grammar_note": art_note,
-                    "options": options,
-                    "answer": art_ans,
-                    "mnemonic": w.get("mnemonic", ""),
-                }
-            )
-        return {"mode": mode, "level": lvl, "questions": questions, "message": practice_note}
-
-    if mode == "listening":
-        chosen = prioritized[:count]
-        random.shuffle(chosen)
-        resolved_map = _resolve_quiz_items_batch(chosen, lvl, settings)
-        for idx, w in enumerate(chosen, start=1):
-            dlg = resolved_map.get(str(w["word"]).strip().lower(), {})
-            has_article = w.get("article") in ("der", "die", "das")
-            require_article = bool(lvl == "B2-C1" and has_article)
-            expected_answer = f"{w['article']} {w['word']}" if require_article else w["word"]
-            sp_a = dlg.get("speaker_a", "")
-            sp_b = dlg.get("speaker_b_full", "")
-            if sp_a and sp_b:
-                audio_dialogue = f"{sp_a} {sp_b}"
-                transcript = f"A: {sp_a}\nB: {sp_b}"
-            elif sp_b:
-                audio_dialogue = sp_b
-                transcript = sp_b
-            else:
-                audio_dialogue = w["word"]
-                transcript = w["word"]
-
-            prompt_text = (
+    if q_type == "listening":
+        has_article = w.get("article") in ("der", "die", "das")
+        require_article = bool(lvl == "B2-C1" and has_article)
+        expected_answer = f"{w['article']} {target}" if require_article else target
+        sp_a = dlg.get("speaker_a", "")
+        sp_b = dlg.get("speaker_b_full", "")
+        if sp_a and sp_b:
+            audio_dialogue = f"{sp_a} {sp_b}"
+            transcript = f"A: {sp_a}\nB: {sp_b}"
+            shown_sentences.append(sp_b)
+        elif sp_b:
+            audio_dialogue = sp_b
+            transcript = sp_b
+            shown_sentences.append(sp_b)
+        else:
+            audio_dialogue = target
+            transcript = target
+        return {
+            "id": idx,
+            "type": "listening",
+            "level": lvl,
+            "word_id": w.get("id"),
+            "prompt": (
                 "Nghe đoạn hội thoại tiếng Đức (không hiện chữ) và gõ lại mạo từ gốc (der/die/das) + từ mục tiêu:"
                 if require_article
                 else "Nghe câu/hội thoại tiếng Đức (không hiện chữ) và gõ lại chính xác từ mục tiêu:"
-            )
-            questions.append(
-                {
-                    "id": idx,
-                    "type": "listening",
-                    "level": lvl,
-                    "word_id": w.get("id"),
-                    "prompt": prompt_text,
-                    "audio_dialogue": audio_dialogue,
-                    "audio_target": w["word"],
-                    "dialogue_transcript": transcript,
-                    "translation_vi": dlg.get("translation_vi", ""),
-                    "word": w["word"],
-                    "article": w.get("article", ""),
-                    "meaning_vi": w["meaning_vi"],
-                    "native_audio_url": w.get("native_audio_url", ""),
-                    "require_article": require_article,
-                    "speed": 1.05 if lvl == "B2-C1" else 0.95,
-                    "answer": expected_answer,
-                    "mnemonic": w.get("mnemonic", ""),
-                }
-            )
-        return {"mode": mode, "level": lvl, "questions": questions, "message": ""}
+            ),
+            "audio_dialogue": audio_dialogue,
+            "audio_target": target,
+            "dialogue_transcript": transcript,
+            "translation_vi": dlg.get("translation_vi", ""),
+            "word": target,
+            "article": w.get("article", ""),
+            "meaning_vi": w["meaning_vi"],
+            "native_audio_url": w.get("native_audio_url", ""),
+            "require_article": require_article,
+            "speed": 1.05 if lvl == "B2-C1" else 0.95,
+            "answer": expected_answer,
+            "mnemonic": w.get("mnemonic", ""),
+        }
 
-    if mode == "flashcard":
-        chosen = prioritized[:count]
-        resolved_map = _resolve_quiz_items_batch(chosen, lvl, settings)
-        for idx, w in enumerate(chosen, start=1):
-            dlg = resolved_map.get(str(w["word"]).strip().lower(), {})
-            questions.append(
-                {
-                    "id": idx,
-                    "type": "flashcard",
-                    "level": lvl,
-                    "word_id": w.get("id"),
-                    "word": w["word"],
-                    "article": w.get("article", ""),
-                    "plural": w.get("plural", ""),
-                    "ipa": w.get("ipa", ""),
-                    "meaning_vi": w["meaning_vi"],
-                    "mnemonic": w.get("mnemonic", ""),
-                    "context_de": dlg.get("speaker_b_full", ""),
-                    "context_vi": dlg.get("translation_vi", ""),
-                    "native_audio_url": w.get("native_audio_url", ""),
-                }
-            )
-        return {"mode": mode, "level": lvl, "questions": questions, "message": ""}
+    if q_type == "flashcard":
+        if dlg.get("speaker_b_full"):
+            shown_sentences.append(dlg["speaker_b_full"])
+        return {
+            "id": idx,
+            "type": "flashcard",
+            "level": lvl,
+            "word_id": w.get("id"),
+            "word": target,
+            "article": w.get("article", ""),
+            "plural": w.get("plural", ""),
+            "ipa": w.get("ipa", ""),
+            "meaning_vi": w["meaning_vi"],
+            "mnemonic": w.get("mnemonic", ""),
+            "context_de": dlg.get("speaker_b_full", ""),
+            "context_vi": dlg.get("translation_vi", ""),
+            "native_audio_url": w.get("native_audio_url", ""),
+        }
 
-    if mode == "meaning":
-        chosen = prioritized[:count]
-        random.shuffle(chosen)
-        resolved_map = _resolve_quiz_items_batch(chosen, lvl, settings)
-        for idx, w in enumerate(chosen, start=1):
-            role, _ = _classify_story_word(w)
-            dlg = resolved_map.get(str(w["word"]).strip().lower(), {})
-            correct_meaning = w["meaning_vi"]
-            same_pos_m = [m for m in pos_meanings_pool[role] if m.lower() != correct_meaning.lower()]
-            if len(same_pos_m) < 3:
-                for r_fallback in pos_meanings_pool.values():
-                    for m in r_fallback:
-                        if m.lower() != correct_meaning.lower() and m not in same_pos_m:
-                            same_pos_m.append(m)
-            random.shuffle(same_pos_m)
-            options = [correct_meaning] + same_pos_m[:3]
-            random.shuffle(options)
-            has_ctx = dlg.get("source", "none") != "none" and bool(dlg.get("speaker_b_full"))
-            questions.append(
-                {
-                    "id": idx,
-                    "type": "meaning",
-                    "level": lvl,
-                    "word_id": w.get("id"),
-                    "prompt": (
-                        "Dựa vào câu hội thoại thực tế dưới đây, từ được nhấn mạnh có nghĩa là gì?"
-                        if has_ctx
-                        else "Chọn nghĩa tiếng Việt chính xác của từ sau:"
-                    ),
-                    "word": w["word"],
-                    "article": w.get("article", ""),
-                    "speaker_a": dlg.get("speaker_a", "") if has_ctx else "",
-                    "speaker_b_full": dlg.get("speaker_b_full", "") if has_ctx else w["word"],
-                    "translation_vi": dlg.get("translation_vi", "") if has_ctx else "",
-                    "options": options,
-                    "answer": correct_meaning,
-                    "mnemonic": w.get("mnemonic", ""),
-                }
-            )
-        return {"mode": "meaning", "level": lvl, "questions": questions, "message": ""}
-
-    # Default: "dialogue" - strictly authentic dialogues/corpus sentences, zero fake slots!
-    candidate_pool = prioritized[: min(len(prioritized), count + 6)]
-    resolved_map = _resolve_quiz_items_batch(candidate_pool, lvl, settings)
-    authentic_words = [
-        w for w in candidate_pool
-        if resolved_map.get(str(w["word"]).strip().lower(), {}).get("source", "none") != "none"
-    ]
-    fallback_words = [
-        w for w in candidate_pool
-        if resolved_map.get(str(w["word"]).strip().lower(), {}).get("source", "none") == "none"
-    ]
-    chosen = (authentic_words + fallback_words)[:count]
-    random.shuffle(chosen)
-
-    for idx, w in enumerate(chosen, start=1):
-        role, _ = _classify_story_word(w)
-        target = str(w["word"]).strip()
-        dlg = resolved_map.get(target.lower(), {"source": "none"})
-        if dlg.get("source", "none") == "none" or not dlg.get("speaker_b_blank"):
-            correct_meaning = w["meaning_vi"]
-            same_pos_m = [m for m in pos_meanings_pool[role] if m.lower() != correct_meaning.lower()]
-            if len(same_pos_m) < 3:
-                for r_fallback in pos_meanings_pool.values():
-                    for m in r_fallback:
-                        if m.lower() != correct_meaning.lower() and m not in same_pos_m:
-                            same_pos_m.append(m)
-            random.shuffle(same_pos_m)
-            options_m = [correct_meaning] + same_pos_m[:3]
-            random.shuffle(options_m)
-            questions.append(
-                {
-                    "id": idx,
-                    "type": "meaning",
-                    "level": lvl,
-                    "word_id": w.get("id"),
-                    "prompt": "Chọn nghĩa tiếng Việt chính xác của từ sau:",
-                    "word": target,
-                    "article": w.get("article", ""),
-                    "speaker_a": "",
-                    "speaker_b_full": target,
-                    "translation_vi": "",
-                    "options": options_m,
-                    "answer": correct_meaning,
-                    "mnemonic": w.get("mnemonic", ""),
-                }
-            )
-            continue
-
+    if q_type == "dialogue" and dlg.get("source", "none") != "none" and dlg.get("speaker_b_blank"):
         require_typing = bool(lvl == "B2-C1" and idx % 2 == 1)
         is_inflected = bool(dlg.get("is_inflected_blank"))
         matched_form = dlg.get("matched_form", "") or target
@@ -2306,30 +2302,186 @@ def generate_quiz(
         else:
             prompt_str = "Chọn từ tiếng Đức tự nhiên nhất để hoàn thành câu thực tế sau:"
 
-        questions.append(
-            {
-                "id": idx,
-                "type": "dialogue",
-                "level": lvl,
-                "word_id": w.get("id"),
-                "word": target,
-                "article": w.get("article", ""),
-                "prompt": prompt_str,
-                "speaker_a": dlg.get("speaker_a", ""),
-                "speaker_b_blank": dlg["speaker_b_blank"],
-                "speaker_b_full": dlg["speaker_b_full"],
-                "translation_vi": dlg.get("translation_vi", ""),
-                "meaning_vi": w["meaning_vi"],
-                "matched_form": matched_form,
-                "is_inflected_blank": is_inflected,
-                "accepted_answers": accepted_answers,
-                "require_typing": require_typing,
-                "options": options,
-                "answer": target,
-                "mnemonic": w.get("mnemonic", ""),
-            }
+        shown_sentences.append(dlg["speaker_b_full"])
+        return {
+            "id": idx,
+            "type": "dialogue",
+            "level": lvl,
+            "word_id": w.get("id"),
+            "word": target,
+            "article": w.get("article", ""),
+            "prompt": prompt_str,
+            "speaker_a": dlg.get("speaker_a", ""),
+            "speaker_b_blank": dlg["speaker_b_blank"],
+            "speaker_b_full": dlg["speaker_b_full"],
+            "translation_vi": dlg.get("translation_vi", ""),
+            "meaning_vi": w["meaning_vi"],
+            "matched_form": matched_form,
+            "is_inflected_blank": is_inflected,
+            "accepted_answers": accepted_answers,
+            "require_typing": require_typing,
+            "options": options,
+            "answer": target,
+            "mnemonic": w.get("mnemonic", ""),
+        }
+
+    correct_meaning = w["meaning_vi"]
+    same_pos_m = [m for m in pos_meanings_pool[role] if m.lower() != correct_meaning.lower()]
+    if len(same_pos_m) < 3:
+        for r_fallback in pos_meanings_pool.values():
+            for m in r_fallback:
+                if m.lower() != correct_meaning.lower() and m not in same_pos_m:
+                    same_pos_m.append(m)
+    random.shuffle(same_pos_m)
+    options_m = [correct_meaning] + same_pos_m[:3]
+    random.shuffle(options_m)
+    has_ctx = q_type == "meaning" and dlg.get("source", "none") != "none" and bool(dlg.get("speaker_b_full"))
+    if has_ctx:
+        shown_sentences.append(dlg["speaker_b_full"])
+    return {
+        "id": idx,
+        "type": "meaning",
+        "level": lvl,
+        "word_id": w.get("id"),
+        "prompt": (
+            "Dựa vào câu hội thoại thực tế dưới đây, từ được nhấn mạnh có nghĩa là gì?"
+            if has_ctx
+            else "Chọn nghĩa tiếng Việt chính xác của từ sau:"
+        ),
+        "word": target,
+        "article": w.get("article", ""),
+        "speaker_a": dlg.get("speaker_a", "") if has_ctx else "",
+        "speaker_b_full": dlg.get("speaker_b_full", "") if has_ctx else target,
+        "translation_vi": dlg.get("translation_vi", "") if has_ctx else "",
+        "options": options_m,
+        "answer": correct_meaning,
+        "mnemonic": w.get("mnemonic", ""),
+    }
+
+
+def generate_quiz(
+    saved_words: List[Dict[str, Any]],
+    mode: str = "mixed",
+    count: int = 8,
+    level: str = "B1-B2",
+    settings: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Generate diverse, non-repeating everyday German quizzes with zero question-side hints."""
+    if not saved_words:
+        return {
+            "mode": mode,
+            "level": level,
+            "questions": [],
+            "message": "Sổ từ của bạn đang trống. Hãy tra và lưu ít nhất 1 từ trước khi làm Quiz nhé!",
+        }
+
+    lvl = "B2-C1" if level == "B2-C1" else "B1-B2"
+    count = max(1, min(20, int(count)))
+
+    pos_words_pool: Dict[str, List[str]] = {"noun": [], "verb": [], "adj": [], "adv": []}
+    pos_meanings_pool: Dict[str, List[str]] = {"noun": [], "verb": [], "adj": [], "adv": []}
+    for src in list(saved_words) + list(CURATED_DICTIONARY):
+        role, _ = _classify_story_word(src)
+        w_txt = str(src.get("word", "")).strip()
+        m_txt = str(src.get("meaning_vi", "")).strip()
+        if w_txt and " " not in w_txt and w_txt not in pos_words_pool[role]:
+            pos_words_pool[role].append(w_txt)
+        if m_txt and m_txt not in pos_meanings_pool[role]:
+            pos_meanings_pool[role].append(m_txt)
+
+    shown_sentences: List[str] = []
+
+    if mode == "article":
+        nouns = [w for w in saved_words if w.get("article") in ("der", "die", "das") and " " not in str(w.get("word", "")).strip()]
+        practice_note = ""
+        if not nouns:
+            nouns = [
+                {**c, "id": None}
+                for c in CURATED_DICTIONARY
+                if c.get("article") in ("der", "die", "das")
+            ][:count]
+            practice_note = "Bạn chưa lưu danh từ nào có der/die/das, nên hệ thống dùng tạm danh từ mẫu để bạn luyện tập."
+        chosen = _pick_diverse_quiz_words(nouns, count)
+        resolved_map = _resolve_quiz_items_batch(chosen, lvl, settings)
+        questions = [
+            _build_question_for_type(
+                idx,
+                "article",
+                w,
+                lvl,
+                resolved_map.get(str(w["word"]).strip().lower(), {}),
+                pos_words_pool,
+                pos_meanings_pool,
+                shown_sentences,
+            )
+            for idx, w in enumerate(chosen, start=1)
+        ]
+        _record_quiz_history(chosen, shown_sentences, len(saved_words))
+        return {"mode": mode, "level": lvl, "questions": questions, "message": practice_note}
+
+    if mode in ("listening", "flashcard", "meaning", "dialogue"):
+        chosen = _pick_diverse_quiz_words(saved_words, count)
+        resolved_map = _resolve_quiz_items_batch(chosen, lvl, settings)
+        questions = [
+            _build_question_for_type(
+                idx,
+                mode,
+                w,
+                lvl,
+                resolved_map.get(str(w["word"]).strip().lower(), {}),
+                pos_words_pool,
+                pos_meanings_pool,
+                shown_sentences,
+            )
+            for idx, w in enumerate(chosen, start=1)
+        ]
+        _record_quiz_history(chosen, shown_sentences, len(saved_words))
+        return {"mode": mode, "level": lvl, "questions": questions, "message": ""}
+
+    # Default "mixed": diverse blend of dialogue, listening, article, and meaning in one session
+    chosen = _pick_diverse_quiz_words(saved_words, count)
+    resolved_map = _resolve_quiz_items_batch(chosen, lvl, settings)
+
+    noun_indices = [
+        i for i, w in enumerate(chosen)
+        if w.get("article") in ("der", "die", "das") and " " not in str(w.get("word", "")).strip()
+    ]
+    assigned_types: List[str] = [""] * len(chosen)
+    art_quota = min(len(noun_indices), max(1, round(len(chosen) * 0.2))) if len(chosen) >= 4 else 0
+    for ni in noun_indices[:art_quota]:
+        assigned_types[ni] = "article"
+
+    remaining_cycle = ["dialogue", "listening", "meaning", "dialogue", "listening", "dialogue"]
+    rc_idx = 0
+    for i in range(len(chosen)):
+        if not assigned_types[i]:
+            assigned_types[i] = remaining_cycle[rc_idx % len(remaining_cycle)]
+            rc_idx += 1
+
+    questions = []
+    for i, w in enumerate(chosen):
+        wk = str(w["word"]).strip().lower()
+        q = _build_question_for_type(
+            i + 1,
+            assigned_types[i],
+            w,
+            lvl,
+            resolved_map.get(wk, {}),
+            pos_words_pool,
+            pos_meanings_pool,
+            shown_sentences,
         )
-    return {"mode": "dialogue", "level": lvl, "questions": questions, "message": ""}
+        questions.append(q)
+
+    random.shuffle(questions)
+    for idx, q in enumerate(questions, start=1):
+        q["id"] = idx
+    _record_quiz_history(chosen, shown_sentences, len(saved_words))
+    return {"mode": "mixed", "level": lvl, "questions": questions, "message": ""}
+
+
+
+
 
 
 STORY_CATEGORY_KEYWORDS: Dict[str, Tuple[str, ...]] = {

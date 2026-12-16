@@ -170,7 +170,7 @@ class DeutschHandler(BaseHTTPRequestHandler):
                 return
 
             if path == "/api/quiz/generate":
-                mode = str(body.get("mode", "dialogue")).strip() or "dialogue"
+                mode = str(body.get("mode", "mixed")).strip() or "mixed"
                 count = int(body.get("count", 8) or 8)
                 settings = db.get_settings(include_secret=True)
                 level = str(body.get("level") or settings.get("quiz_level") or "B1-B2").strip()
