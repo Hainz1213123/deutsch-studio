@@ -489,75 +489,64 @@
         </div>
       </section>
 
-      <!-- ==================== VIEW 5: ĐOẠN VĂN TỔNG HỢP ==================== -->
+      <!-- ==================== VIEW 5: ĐỌC BÁO & TẠP CHÍ ĐỨC ==================== -->
       <section class="view" id="view-story">
         <div class="story-layout">
           <aside class="story-config-card">
-            <h1>Đoạn văn tổng hợp</h1>
-            <p class="muted-text">Ghép tự nhiên một phần các từ bạn đã học thành đoạn văn hoặc hội thoại tiếng Đức hoàn chỉnh.</p>
+            <h1>Đọc báo &amp; Tạp chí Đức</h1>
+            <p class="muted-text">Đọc bài báo thật mới nhất từ Tagesschau (ARD), DW và ZDFheute; tự động đánh dấu từ trong sổ và kèm dịch song ngữ.</p>
 
             <div class="form-group">
-              <label>Cách chọn từ:</label>
-              <div class="segmented-control" role="radiogroup" aria-label="Cách chọn từ cho đoạn văn">
-                <label class="seg-radio">
-                  <input type="radio" name="storySelectionMode" value="auto" checked />
-                  <span>Tự động ngẫu nhiên</span>
-                </label>
-                <label class="seg-radio">
-                  <input type="radio" name="storySelectionMode" value="manual" />
-                  <span>Tự chọn từ</span>
-                </label>
-              </div>
+              <label for="storySourceSelect">Nguồn báo chí:</label>
+              <select id="storySourceSelect">
+                <option value="all" selected>Tất cả (Tagesschau · DW · ZDF)</option>
+                <option value="tagesschau">Tagesschau (ARD) · Bài đầy đủ</option>
+                <option value="dw">DW (Deutsche Welle)</option>
+                <option value="zdf">ZDFheute</option>
+              </select>
             </div>
 
-            <div class="form-group" id="storyAutoCountGroup">
-              <label for="storyWordCountRange">Số từ lồng ghép: <strong id="storyWordCountLabel">5</strong> từ</label>
-              <input type="range" id="storyWordCountRange" min="2" max="10" value="5" />
+            <div class="form-group">
+              <label for="storyTopicSelect">Chuyên mục:</label>
+              <select id="storyTopicSelect">
+                <option value="all" selected>Tổng hợp mới nhất</option>
+                <option value="inland">Nước Đức &amp; Đời sống</option>
+                <option value="wissen">Khoa học &amp; Công nghệ</option>
+                <option value="kultur">Văn hóa &amp; Xã hội</option>
+                <option value="wirtschaft">Kinh tế &amp; Việc làm</option>
+                <option value="ausland">Thế giới</option>
+              </select>
             </div>
 
-            <div class="form-group hidden" id="storyManualWordsGroup">
-              <label>Chọn các từ muốn đưa vào đoạn văn:</label>
-              <div id="storyManualCheckboxes" class="manual-word-checks"></div>
+            <div class="form-group">
+              <label for="storyLevelSelect">Độ dài hiển thị:</label>
+              <select id="storyLevelSelect">
+                <option value="short" selected>Ngắn gọn (3-4 đoạn)</option>
+                <option value="full">Đầy đủ (6-7 đoạn)</option>
+              </select>
             </div>
 
-            <div class="form-row-2">
-              <div class="form-group">
-                <label for="storyTopicSelect">Chủ đề:</label>
-                <select id="storyTopicSelect">
-                  <option value="alltag">Đời sống hằng ngày (Alltag)</option>
-                  <option value="reise">Du lịch khám phá (Reise)</option>
-                  <option value="dialog">Hội thoại giao tiếp (Dialog)</option>
-                  <option value="lustig">Câu chuyện vui (Lustig)</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label for="storyLevelSelect">Trình độ:</label>
-                <select id="storyLevelSelect">
-                  <option value="A1">A1: Cơ bản</option>
-                  <option value="A2" selected>A2: Sơ trung cấp</option>
-                  <option value="B1">B1: Trung cấp</option>
-                </select>
-              </div>
-            </div>
-
-            <button type="button" class="btn btn-primary btn-full" id="generateStoryBtn">Tạo đoạn văn tổng hợp</button>
+            <button type="button" class="btn btn-primary btn-full" id="generateStoryBtn">Tải bài báo mới</button>
           </aside>
 
           <div class="story-reader-column">
             <article class="story-reader-card" id="storyReaderCard">
               <div class="story-empty-hint" id="storyEmptyHint">
-                <p>Nhấn <strong>"Tạo đoạn văn tổng hợp"</strong> bên trái để tạo bài đọc kết hợp các từ bạn đã học.</p>
+                <p>Nhấn <strong>"Tải bài báo mới"</strong> bên trái để đọc bài báo tiếng Đức thật từ DW, Tagesschau hoặc ZDFheute.</p>
               </div>
 
               <div id="storyActiveContent" class="hidden">
                 <div class="story-header">
                   <div>
-                    <div class="word-meta-line" id="storyMetaLine"></div>
+                    <div class="story-meta-row">
+                      <span class="word-meta-line" id="storyMetaLine"></span>
+                      <a id="storySourceLink" class="story-source-link hidden" target="_blank" rel="noopener">Đọc bài gốc ↗</a>
+                    </div>
                     <h2 id="storyTitleDe"></h2>
                     <div class="muted-text" id="storyTitleVi"></div>
                   </div>
                   <div class="story-audio-actions">
-                    <button type="button" class="btn btn-audio" id="storySpeakBtn">Nghe cả đoạn</button>
+                    <button type="button" class="btn btn-audio" id="storySpeakBtn">Nghe cả bài</button>
                     <button type="button" class="btn btn-secondary" id="storySpeakSlowBtn">Chậm</button>
                     <button type="button" class="btn btn-secondary hidden" id="storyStopSpeakBtn">Dừng</button>
                     <button type="button" class="btn btn-secondary" id="toggleTranslationBtn">Ẩn/Hiện dịch</button>
@@ -565,7 +554,7 @@
                 </div>
 
                 <div class="story-used-words">
-                  <span>Từ xuất hiện trong bài (nhấn vào từ tô màu để xem nhanh):</span>
+                  <span>Từ trong sổ xuất hiện trong bài (nhấp đúp vào bất kỳ từ tiếng Đức nào trong bài để tra nhanh):</span>
                   <div id="storyUsedWordsChips" class="used-chips-wrap"></div>
                 </div>
 

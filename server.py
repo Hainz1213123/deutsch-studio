@@ -190,22 +190,34 @@ class DeutschHandler(BaseHTTPRequestHandler):
                 return
 
             if path == "/api/stories/generate":
-                word_ids = body.get("word_ids")
-                word_count = int(body.get("word_count", 5) or 5)
-                topic = str(body.get("topic", "alltag")).strip() or "alltag"
-                level = str(body.get("level", "A2")).strip() or "A2"
+                source = str(body.get("source", "all")).strip() or "all"
+                topic = str(body.get("topic", "all")).strip() or "all"
+                length = str(body.get("length") or body.get("level") or "short").strip()
                 words = db.list_words()
+                existing_stories = db.list_stories()
+                seen_urls = {
+                    str(s.get("source_url", "")).strip()
+                    for s in existing_stories
+                    if s.get("source_url")
+                }
+                seen_titles = {
+                    str(s.get("title_de", "")).strip().lower()
+                    for s in existing_stories
+                    if s.get("title_de")
+                }
                 settings = db.get_settings(include_secret=True)
                 draft = services.generate_story(
                     words,
-                    selected_word_ids=word_ids,
-                    word_count=word_count,
                     topic=topic,
-                    level=level,
+                    level=length,
                     settings=settings,
+                    source=source,
+                    seen_urls=seen_urls,
+                    seen_titles=seen_titles,
+                    recent_sources=[str(s.get("source_name", "")) for s in existing_stories[:3]],
                 )
                 saved_story = db.save_story(draft)
-                saved_story["source"] = draft.get("source", "composer")
+                saved_story["source"] = draft.get("source", "press")
                 self._send_json(HTTPStatus.CREATED, {"story": saved_story})
                 return
 

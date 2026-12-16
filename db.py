@@ -107,6 +107,15 @@ def init_db(db_path: Optional[Path] = None) -> None:
             """
         )
 
+        for col_sql in (
+            "ALTER TABLE stories ADD COLUMN source_name TEXT DEFAULT ''",
+            "ALTER TABLE stories ADD COLUMN source_url TEXT DEFAULT ''",
+        ):
+            try:
+                conn.execute(col_sql)
+            except sqlite3.OperationalError:
+                pass
+
         # Seed starter words only once when DB has not been seeded yet
         seeded = conn.execute(
             "SELECT value FROM settings WHERE key = 'seeded'"
@@ -456,8 +465,8 @@ def save_story(story: Dict[str, Any], db_path: Optional[Path] = None) -> Dict[st
             """
             INSERT INTO stories (
                 title_de, title_vi, topic, level, word_ids_json,
-                target_words_json, paragraphs_json, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                target_words_json, paragraphs_json, created_at, source_name, source_url
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 story["title_de"],
@@ -468,6 +477,8 @@ def save_story(story: Dict[str, Any], db_path: Optional[Path] = None) -> Dict[st
                 json.dumps(story.get("target_words", []), ensure_ascii=False),
                 json.dumps(story.get("paragraphs", []), ensure_ascii=False),
                 now,
+                str(story.get("source_name", "")),
+                str(story.get("source_url", "")),
             ),
         )
         story_id = int(cur.lastrowid)
@@ -477,12 +488,15 @@ def save_story(story: Dict[str, Any], db_path: Optional[Path] = None) -> Dict[st
 
 
 def _row_to_story(row: sqlite3.Row) -> Dict[str, Any]:
+    keys = row.keys()
     return {
         "id": row["id"],
         "title_de": row["title_de"],
         "title_vi": row["title_vi"],
         "topic": row["topic"],
         "level": row["level"],
+        "source_name": row["source_name"] if "source_name" in keys else "",
+        "source_url": row["source_url"] if "source_url" in keys else "",
         "word_ids": _safe_json_loads(row["word_ids_json"], []),
         "target_words": _safe_json_loads(row["target_words_json"], []),
         "paragraphs": _safe_json_loads(row["paragraphs_json"], []),

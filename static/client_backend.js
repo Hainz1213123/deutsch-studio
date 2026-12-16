@@ -2691,75 +2691,270 @@ Trả về ĐÚNG 1 JSON object hợp lệ:
     return { mode: "mixed", level: lvl, message: "", questions };
   }
 
+  function stripHtmlTags(raw) {
+    return String(raw || "")
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;|&apos;/g, "'")
+      .replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&nbsp;/g, " ")
+      .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function chunkPressParagraphs(rawBlocks, maxParas = 4) {
+    const chunks = [];
+    for (const block of rawBlocks || []) {
+      const clean = stripHtmlTags(block);
+      if (clean.length < 28) continue;
+      if (/^(Von\s+[A-ZÄÖÜ]|Stand:|dpa\/|AFP\/|Reuters\/)/.test(clean) && clean.length < 85) continue;
+      if (clean.length <= 450) {
+        chunks.push(clean);
+      } else {
+        const sentences = clean.split(/(?<=[.!?])\s+(?=[A-ZÄÖÜ"„])/);
+        let cur = "";
+        for (const sent of sentences) {
+          if (cur && cur.length + 1 + sent.length > 450) {
+            chunks.push(cur.trim());
+            cur = sent;
+          } else {
+            cur = cur ? `${cur} ${sent}`.trim() : sent;
+          }
+        }
+        if (cur && cur.length >= 20) chunks.push(cur.trim());
+      }
+      if (chunks.length >= maxParas) break;
+    }
+    return chunks.slice(0, maxParas);
+  }
+
+  function matchSavedWordsInText(text, savedWords) {
+    const matched = [];
+    const lowText = String(text || "").toLowerCase();
+    for (const w of savedWords || []) {
+      const wStr = String(w?.word || "").trim();
+      if (!wStr || wStr.includes(" ") || wStr.length < 3) continue;
+      if (!lowText.includes(wStr.toLowerCase())) continue;
+      const esc = wStr.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      if (new RegExp(`(?<![A-Za-zÄÖÜäöüß])${esc}(?:[a-zäöüß]{0,3})?(?![A-Za-zÄÖÜäöüß])`, "i").test(text)) {
+        matched.push({
+          id: w.id,
+          word: wStr,
+          article: w.article || "",
+          meaning_vi: w.meaning_vi,
+          mnemonic: w.mnemonic || "",
+          ipa: w.ipa || "",
+        });
+      }
+    }
+    return matched;
+  }
+
+  async function fetchTagesschauCandidates(topic) {
+    const ressortMap = {
+      inland: "inland",
+      wissen: "wissen",
+      wirtschaft: "wirtschaft",
+      ausland: "ausland",
+    };
+    const ressort = ressortMap[topic] || "";
+    const url = ressort
+      ? `https://www.tagesschau.de/api2u/news?ressort=${ressort}`
+      : "https://www.tagesschau.de/api2u/homepage";
+    const data = await fetchJsonWithTimeout(url, {}, 5000);
+    if (!data || !Array.isArray(data.news)) return [];
+    const out = [];
+    for (const it of data.news.slice(0, 14)) {
+      const title = stripHtmlTags(it?.title || "");
+      const detailsUrl = String(it?.details || "").trim();
+      const shareUrl = String(it?.shareURL || it?.detailsweb || "").trim();
+      const teaser = stripHtmlTags(it?.firstSentence || "");
+      if (!title || !detailsUrl || (it.type && it.type !== "story")) continue;
+      out.push({
+        source_key: "tagesschau",
+        source_name: "Tagesschau (ARD)",
+        title_de: title,
+        source_url: shareUrl || detailsUrl,
+        details_url: detailsUrl,
+        preview: teaser,
+        raw_blocks: teaser ? [teaser] : [],
+      });
+    }
+    return out;
+  }
+
+  async function hydrateTagesschauArticle(cand, maxParas) {
+    if (!cand?.details_url) return null;
+    const det = await fetchJsonWithTimeout(cand.details_url, {}, 5000);
+    if (!det || !Array.isArray(det.content)) return null;
+    const textBlocks = det.content
+      .filter((c) => c && c.type === "text" && c.value)
+      .map((c) => String(c.value));
+    const paras = chunkPressParagraphs(textBlocks, maxParas);
+    return paras.length ? paras : null;
+  }
+
+  async function fetchDwCandidates(topic, maxParas) {
+    const codeMap = {
+      inland: "top",
+      wissen: "sci",
+      kultur: "cul",
+      wirtschaft: "eco",
+      ausland: "all",
+    };
+    const code = codeMap[topic] || "all";
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    try {
+      const resp = await fetch(`https://rss.dw.com/xml/rss-de-${code}`, { signal: controller.signal });
+      if (!resp.ok) return [];
+      const xmlText = await resp.text();
+      const doc = new DOMParser().parseFromString(xmlText, "text/xml");
+      const items = Array.from(doc.querySelectorAll("item")).slice(0, 14);
+      const out = [];
+      for (const item of items) {
+        const title = stripHtmlTags(item.querySelector("title")?.textContent || "");
+        const link = String(item.querySelector("link")?.textContent || "").trim();
+        const desc = item.querySelector("description")?.textContent || "";
+        const enc = item.getElementsByTagName("content:encoded")?.[0]?.textContent || "";
+        const paras = chunkPressParagraphs(enc ? [enc, desc] : [desc], maxParas);
+        if (title && paras.length) {
+          out.push({
+            source_key: "dw",
+            source_name: "DW · Deutsche Welle",
+            title_de: title,
+            source_url: link,
+            details_url: "",
+            preview: paras.join(" "),
+            raw_blocks: paras,
+          });
+        }
+      }
+      return out;
+    } catch (_) {
+      return [];
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function fetchZdfCandidates(maxParas) {
+    const url = "https://api.rss2json.com/v1/api.json?rss_url=https://www.zdf.de/rss/zdf/nachrichten";
+    const data = await fetchJsonWithTimeout(url, {}, 5000);
+    if (!data || data.status !== "ok" || !Array.isArray(data.items)) return [];
+    const out = [];
+    for (const it of data.items.slice(0, 12)) {
+      const title = stripHtmlTags(it?.title || "");
+      const link = String(it?.link || "").trim();
+      const content = String(it?.content || it?.description || "");
+      const paras = chunkPressParagraphs([content], maxParas);
+      if (title && paras.length) {
+        out.push({
+          source_key: "zdf",
+          source_name: "ZDFheute",
+          title_de: title,
+          source_url: link,
+          details_url: "",
+          preview: paras.join(" "),
+          raw_blocks: paras,
+        });
+      }
+    }
+    return out;
+  }
+
   async function generateStory(payload) {
     const savedWords = readStorage(KEYS.words, []);
-    if (!savedWords.length) {
-      throw new Error("Sổ từ đang trống. Hãy lưu vài từ vựng trước khi tạo đoạn văn tổng hợp.");
+    const existingStories = readStorage(KEYS.stories, []);
+    const source = String(payload?.source || "all").trim() || "all";
+    const topic = String(payload?.topic || "all").trim() || "all";
+    const lengthMode = ["full", "B1"].includes(payload?.length || payload?.level) ? "full" : "short";
+    const maxParas = lengthMode === "full" ? 7 : 4;
+
+    const seenUrls = new Set(existingStories.map((s) => String(s?.source_url || "").trim()).filter(Boolean));
+    const seenTitles = new Set(existingStories.map((s) => String(s?.title_de || "").trim().toLowerCase()).filter(Boolean));
+
+    let sourceOrder;
+    if (["tagesschau", "dw", "zdf"].includes(source)) {
+      sourceOrder = [source, ...["tagesschau", "dw", "zdf"].filter((s) => s !== source)];
+    } else {
+      const lastSrc = String(existingStories[0]?.source_name || "").toLowerCase();
+      if (lastSrc.includes("tagesschau")) sourceOrder = ["dw", "zdf", "tagesschau"];
+      else if (lastSrc.includes("dw")) sourceOrder = ["zdf", "tagesschau", "dw"];
+      else sourceOrder = ["tagesschau", "dw", "zdf"];
     }
-    const wordIds = payload.word_ids;
-    let chosen = wordIds && wordIds.length ? savedWords.filter((w) => wordIds.includes(w.id)) : [];
-    if (!chosen.length) {
-      chosen = shuffle(savedWords).slice(0, Math.max(2, Math.min(savedWords.length, Number(payload.word_count || 5))));
+
+    let chosenArticle = null;
+    let chosenParas = [];
+
+    for (const src of sourceOrder) {
+      let cands = [];
+      if (src === "tagesschau") cands = await fetchTagesschauCandidates(topic);
+      else if (src === "dw") cands = await fetchDwCandidates(topic, maxParas);
+      else cands = await fetchZdfCandidates(maxParas);
+
+      const fresh = cands.filter(
+        (c) => !seenUrls.has(c.source_url) && !seenTitles.has(c.title_de.toLowerCase())
+      );
+      const pool = fresh.length ? fresh : cands;
+      if (!pool.length) continue;
+
+      pool.sort(
+        (a, b) =>
+          matchSavedWordsInText(`${b.title_de} ${b.preview}`, savedWords).length -
+          matchSavedWordsInText(`${a.title_de} ${a.preview}`, savedWords).length
+      );
+
+      for (const cand of pool.slice(0, 4)) {
+        const paras =
+          cand.source_key === "tagesschau"
+            ? await hydrateTagesschauArticle(cand, maxParas)
+            : cand.raw_blocks || [];
+        if (paras && paras.length) {
+          chosenArticle = cand;
+          chosenParas = paras;
+          break;
+        }
+      }
+      if (chosenArticle) break;
     }
-    const chosenOrdered = [...chosen].sort(
-      (a, b) => (STORY_ARC_ORDER[classifyStoryWord(a)[1]] ?? 6) - (STORY_ARC_ORDER[classifyStoryWord(b)[1]] ?? 6)
-    );
-    const topic = payload.topic || "alltag";
-    const level = payload.level || "A2";
-    const targetWords = chosenOrdered.map((w) => ({
-      id: w.id,
-      word: w.word,
-      article: w.article || "",
-      meaning_vi: w.meaning_vi,
-      mnemonic: w.mnemonic || "",
-      ipa: w.ipa || "",
+
+    if (!chosenArticle || !chosenParas.length) {
+      throw new Error("Không thể tải bài báo từ Tagesschau, DW hoặc ZDF lúc này. Hãy kiểm tra kết nối mạng và thử lại.");
+    }
+
+    const fullDe = `${chosenArticle.title_de} ${chosenParas.join(" ")}`;
+    const targetWords = matchSavedWordsInText(fullDe, savedWords);
+
+    const [titleVi, ...paraVis] = await Promise.all([
+      fetchMyMemory(chosenArticle.title_de, "vi", "de"),
+      ...chosenParas.map((p) => fetchMyMemory(p, "vi", "de")),
+    ]);
+
+    const paragraphs = chosenParas.map((pDe, idx) => ({
+      de: pDe,
+      vi: paraVis[idx] || "",
     }));
 
-    const settings = getSettings(true);
-    let draft = null;
-    if (settings.gemini_api_key) {
-      const brief = chosenOrdered.map((w) => `${w.article ? w.article + " " : ""}${w.word} (${w.meaning_vi})`).join(", ");
-      const prompt = `Hãy viết MỘT câu chuyện ngắn hoặc đoạn hội thoại tiếng Đức có cốt truyện liền mạch, logic từ đầu đến cuối ở trình độ ${level}, chủ đề ${topic}. Lồng ghép tự nhiên các từ sau vào cùng một mạch truyện thống nhất (TUYỆT ĐỐI KHÔNG ghép các câu ví dụ rời rạc): ${brief}. Trả về JSON {"title_de":"...","title_vi":"...","paragraphs":[{"de":"...","vi":"..."}]}.`;
-      const ai = await geminiGenerate(prompt, settings.gemini_api_key);
-      if (ai?.paragraphs?.length) {
-        draft = {
-          title_de: ai.title_de || "Meine deutsche Geschichte",
-          title_vi: ai.title_vi || "Câu chuyện tiếng Đức của tôi",
-          topic,
-          level,
-          word_ids: chosenOrdered.map((w) => w.id),
-          target_words: targetWords,
-          paragraphs: ai.paragraphs,
-        };
-      }
-    }
-
-    if (!draft) {
-      const plot = COHERENT_STORY_PLOTS[topic] || COHERENT_STORY_PLOTS.alltag;
-      const lvl = ["A1", "A2", "B1"].includes(level) ? level : "A2";
-      const [introDe, introVi] = plot.intro[lvl];
-      const [outroDe, outroVi] = plot.outro[lvl];
-      const paragraphs = [{ de: introDe, vi: introVi }];
-      const usedVariations = {};
-      for (const w of chosenOrdered) {
-        paragraphs.push(renderStoryBeat(w, topic, usedVariations));
-      }
-      paragraphs.push({ de: outroDe, vi: outroVi });
-      draft = {
-        title_de: plot.title_de,
-        title_vi: plot.title_vi,
-        topic,
-        level,
-        word_ids: chosenOrdered.map((w) => w.id),
-        target_words: targetWords,
-        paragraphs,
-      };
-    }
-
-    const stories = readStorage(KEYS.stories, []);
-    const nextId = stories.reduce((m, s) => Math.max(m, Number(s.id || 0)), 0) + 1;
-    const savedStory = { id: nextId, ...draft, created_at: nowIso() };
-    writeStorage(KEYS.stories, [savedStory, ...stories]);
+    const nextId = existingStories.reduce((m, s) => Math.max(m, Number(s.id || 0)), 0) + 1;
+    const savedStory = {
+      id: nextId,
+      title_de: chosenArticle.title_de,
+      title_vi: titleVi || chosenArticle.title_de,
+      topic,
+      level: chosenArticle.source_name,
+      source_name: chosenArticle.source_name,
+      source_url: chosenArticle.source_url,
+      word_ids: targetWords.map((tw) => tw.id).filter(Boolean),
+      target_words: targetWords,
+      paragraphs,
+      source: "press",
+      created_at: nowIso(),
+    };
+    writeStorage(KEYS.stories, [savedStory, ...existingStories].slice(0, 30));
     return savedStory;
   }
 

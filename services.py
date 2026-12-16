@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import concurrent.futures
 import difflib
+import html as html_lib
 import json
 import os
 import random
@@ -12,6 +13,7 @@ import ssl
 import urllib.error
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from dictionary_data import (
@@ -2898,108 +2900,294 @@ def _render_story_beat(
     return {"de": de_sentence, "vi": vi_sentence}
 
 
+def _strip_html_text(raw: str) -> str:
+    """Clean HTML markup into plain readable German prose."""
+    txt = html_lib.unescape(str(raw or ""))
+    txt = re.sub(r"<[^>]+>", " ", txt)
+    txt = re.sub(r"\s+", " ", txt).strip()
+    return txt
+
+
+def _chunk_press_paragraphs(raw_blocks: List[str], max_paras: int = 4) -> List[str]:
+    """Normalize and split long press blocks into <=450-char readable paragraphs."""
+    chunks: List[str] = []
+    for block in raw_blocks:
+        clean = _strip_html_text(block)
+        if len(clean) < 28:
+            continue
+        if re.match(r"^(Von\s+[A-ZÄÖÜ]|Stand:|dpa/|AFP/|Reuters/)", clean) and len(clean) < 85:
+            continue
+        if len(clean) <= 450:
+            chunks.append(clean)
+        else:
+            sentences = re.split(r"(?<=[.!?])\s+(?=[A-ZÄÖÜ\"„])", clean)
+            cur = ""
+            for sent in sentences:
+                if cur and len(cur) + 1 + len(sent) > 450:
+                    chunks.append(cur.strip())
+                    cur = sent
+                else:
+                    cur = f"{cur} {sent}".strip() if cur else sent
+            if cur and len(cur) >= 20:
+                chunks.append(cur.strip())
+        if len(chunks) >= max_paras:
+            break
+    return chunks[:max_paras]
+
+
+def _http_get_text(url: str, timeout: float = 5.0) -> str:
+    req = urllib.request.Request(
+        url,
+        headers={"User-Agent": USER_AGENT, "Accept": "application/xml, application/rss+xml, text/xml, */*"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout, context=SSL_CONTEXT) as resp:
+            if resp.status != 200:
+                return ""
+            return resp.read().decode("utf-8", errors="replace")
+    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, OSError):
+        return ""
+
+
+def _fetch_tagesschau_candidates(topic: str) -> List[Dict[str, Any]]:
+    ressort = {
+        "inland": "inland",
+        "wissen": "wissen",
+        "wirtschaft": "wirtschaft",
+        "ausland": "ausland",
+    }.get(topic, "")
+    url = (
+        f"https://www.tagesschau.de/api2u/news?ressort={ressort}"
+        if ressort
+        else "https://www.tagesschau.de/api2u/homepage"
+    )
+    data = _http_get_json(url, timeout=5.0)
+    if not isinstance(data, dict):
+        return []
+    out: List[Dict[str, Any]] = []
+    for it in data.get("news", [])[:14]:
+        if not isinstance(it, dict):
+            continue
+        title = _strip_html_text(it.get("title", ""))
+        details_url = str(it.get("details", "")).strip()
+        share_url = str(it.get("shareURL") or it.get("detailsweb") or "").strip()
+        teaser = _strip_html_text(it.get("firstSentence", ""))
+        if not title or not details_url or it.get("type") not in ("story", None, ""):
+            continue
+        out.append(
+            {
+                "source_key": "tagesschau",
+                "source_name": "Tagesschau (ARD)",
+                "title_de": title,
+                "source_url": share_url or details_url,
+                "details_url": details_url,
+                "preview": teaser,
+                "raw_blocks": [teaser] if teaser else [],
+            }
+        )
+    return out
+
+
+def _hydrate_tagesschau_article(cand: Dict[str, Any], max_paras: int) -> Optional[List[str]]:
+    det_url = cand.get("details_url", "")
+    if not det_url:
+        return None
+    det = _http_get_json(det_url, timeout=5.0)
+    if not isinstance(det, dict):
+        return None
+    text_blocks = [
+        str(c.get("value", ""))
+        for c in det.get("content", [])
+        if isinstance(c, dict) and c.get("type") == "text"
+    ]
+    paras = _chunk_press_paragraphs(text_blocks, max_paras=max_paras)
+    return paras if paras else None
+
+
+def _fetch_dw_rss_candidates(topic: str, max_paras: int) -> List[Dict[str, Any]]:
+    feed_code = {
+        "inland": "top",
+        "wissen": "sci",
+        "kultur": "cul",
+        "wirtschaft": "eco",
+        "ausland": "all",
+    }.get(topic, "all")
+    xml_raw = _http_get_text(f"https://rss.dw.com/xml/rss-de-{feed_code}", timeout=5.0)
+    if not xml_raw:
+        return []
+    out: List[Dict[str, Any]] = []
+    try:
+        root = ET.fromstring(xml_raw)
+        for item in root.findall(".//item")[:14]:
+            title = _strip_html_text(item.findtext("title") or "")
+            link = str(item.findtext("link") or "").strip()
+            desc = item.findtext("description") or ""
+            encoded = ""
+            for child in item:
+                if child.tag.endswith("encoded") and child.text:
+                    encoded = child.text
+                    break
+            paras = _chunk_press_paragraphs([encoded, desc] if encoded else [desc], max_paras=max_paras)
+            if title and paras:
+                out.append(
+                    {
+                        "source_key": "dw",
+                        "source_name": "DW · Deutsche Welle",
+                        "title_de": title,
+                        "source_url": link,
+                        "details_url": "",
+                        "preview": " ".join(paras),
+                        "raw_blocks": paras,
+                    }
+                )
+    except ET.ParseError:
+        pass
+    return out
+
+
+def _fetch_zdf_candidates(max_paras: int) -> List[Dict[str, Any]]:
+    url = "https://api.rss2json.com/v1/api.json?rss_url=https://www.zdf.de/rss/zdf/nachrichten"
+    data = _http_get_json(url, timeout=5.0)
+    if not isinstance(data, dict) or data.get("status") != "ok":
+        return []
+    out: List[Dict[str, Any]] = []
+    for it in data.get("items", [])[:12]:
+        title = _strip_html_text(it.get("title", ""))
+        link = str(it.get("link", "")).strip()
+        content = str(it.get("content", "") or it.get("description", ""))
+        paras = _chunk_press_paragraphs([content], max_paras=max_paras)
+        if title and paras:
+            out.append(
+                {
+                    "source_key": "zdf",
+                    "source_name": "ZDFheute",
+                    "title_de": title,
+                    "source_url": link,
+                    "details_url": "",
+                    "preview": " ".join(paras),
+                    "raw_blocks": paras,
+                }
+            )
+    return out
+
+
+def _match_saved_words_in_text(text: str, saved_words: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Find saved vocabulary words appearing naturally in an authentic German article."""
+    matched: List[Dict[str, Any]] = []
+    low_text = text.lower()
+    for w in saved_words:
+        w_str = str(w.get("word", "")).strip()
+        if not w_str or " " in w_str or len(w_str) < 3:
+            continue
+        if w_str.lower() not in low_text:
+            continue
+        if re.search(r"(?<![A-Za-zÄÖÜäöüß])" + re.escape(w_str) + r"(?:[a-zäöüß]{0,3})?(?![A-Za-zÄÖÜäöüß])", text, re.IGNORECASE):
+            matched.append(
+                {
+                    "id": w["id"],
+                    "word": w_str,
+                    "article": w.get("article", ""),
+                    "meaning_vi": w["meaning_vi"],
+                    "mnemonic": w.get("mnemonic", ""),
+                    "ipa": w.get("ipa", ""),
+                }
+            )
+    return matched
+
+
 def generate_story(
     saved_words: List[Dict[str, Any]],
     selected_word_ids: Optional[List[int]] = None,
     word_count: int = 5,
-    topic: str = "alltag",
-    level: str = "A2",
+    topic: str = "all",
+    level: str = "short",
     settings: Optional[Dict[str, Any]] = None,
+    source: str = "all",
+    seen_urls: Optional[Set[str]] = None,
+    seen_titles: Optional[Set[str]] = None,
+    recent_sources: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
-    """Synthesize a coherent German reading passage using a subset of learned words."""
-    if not saved_words:
-        raise ValueError("Sổ từ đang trống. Hãy lưu vài từ vựng trước khi tạo đoạn văn tổng hợp.")
+    """Fetch an authentic German news/magazine article from Tagesschau (ARD), DW, or ZDFheute."""
+    length_mode = "full" if level in ("full", "B1") else "short"
+    max_paras = 7 if length_mode == "full" else 4
+    seen_u = seen_urls or set()
+    seen_t = seen_titles or set()
 
-    if selected_word_ids:
-        id_set = {int(x) for x in selected_word_ids}
-        chosen = [w for w in saved_words if w["id"] in id_set]
+    if source in ("tagesschau", "dw", "zdf"):
+        source_order = [source] + [s for s in ("tagesschau", "dw", "zdf") if s != source]
     else:
-        chosen = []
+        all_sources = ["tagesschau", "dw", "zdf"]
+        last_src = (recent_sources[0] if recent_sources else "").lower()
+        if "tagesschau" in last_src:
+            source_order = ["dw", "zdf", "tagesschau"]
+        elif "dw" in last_src:
+            source_order = ["zdf", "tagesschau", "dw"]
+        elif "zdf" in last_src:
+            source_order = ["tagesschau", "dw", "zdf"]
+        else:
+            source_order = all_sources
 
-    if not chosen:
-        # Pick a balanced random subset across semantic roles (doesn't force all words)
-        pool = list(saved_words)
-        random.shuffle(pool)
-        limit = max(2, min(len(pool), int(word_count or 5)))
-        chosen = pool[:limit]
+    chosen_article: Optional[Dict[str, Any]] = None
+    chosen_paras: List[str] = []
 
-    # Sort chosen words along a natural narrative arc
-    chosen_ordered = sorted(
-        chosen,
-        key=lambda w: STORY_ARC_ORDER.get(_classify_story_word(w)[1], 6),
-    )
+    for src in source_order:
+        if src == "tagesschau":
+            cands = _fetch_tagesschau_candidates(topic)
+        elif src == "dw":
+            cands = _fetch_dw_rss_candidates(topic, max_paras=max_paras)
+        else:
+            cands = _fetch_zdf_candidates(max_paras=max_paras)
 
-    target_words = [
-        {
-            "id": w["id"],
-            "word": w["word"],
-            "article": w.get("article", ""),
-            "meaning_vi": w["meaning_vi"],
-            "mnemonic": w.get("mnemonic", ""),
-            "ipa": w.get("ipa", ""),
-        }
-        for w in chosen_ordered
-    ]
+        fresh = [
+            c for c in cands
+            if c.get("source_url") not in seen_u and c.get("title_de", "").lower() not in seen_t
+        ]
+        pool = fresh or cands
+        if not pool:
+            continue
 
-    api_key = (settings or {}).get("gemini_api_key", "")
-    topic_label = {
-        "alltag": "Đời sống hằng ngày",
-        "reise": "Du lịch khám phá",
-        "dialog": "Hội thoại tự nhiên giữa hai người bạn",
-        "lustig": "Câu chuyện hài hước có đầu có đuôi",
-    }.get(topic, "Đời sống hằng ngày")
-
-    if api_key:
-        words_brief = ", ".join(
-            f"{(w.get('article') + ' ') if w.get('article') else ''}{w['word']} ({w['meaning_vi']})"
-            for w in chosen_ordered
+        # Prefer articles that naturally contain at least one saved word
+        pool.sort(
+            key=lambda c: len(_match_saved_words_in_text(f"{c['title_de']} {c.get('preview', '')}", saved_words)),
+            reverse=True,
         )
-        prompt = f"""Hãy viết MỘT câu chuyện ngắn hoặc đoạn hội thoại tiếng Đức có cốt truyện liền mạch, logic từ đầu đến cuối ở trình độ {level}, chủ đề "{topic_label}".
-YÊU CẦU QUAN TRỌNG:
-- Lồng ghép tự nhiên các từ sau vào cùng một mạch truyện thống nhất với nhân vật và bối cảnh xuyên suốt: {words_brief}.
-- TUYỆT ĐỐI KHÔNG ghép các câu ví dụ rời rạc không liên quan nhau. Mỗi đoạn phải nối tiếp tự nhiên với đoạn trước.
-- Kèm bản dịch tiếng Việt tự nhiên, sát nghĩa từng đoạn.
-Trả về ĐÚNG 1 JSON object hợp lệ:
-{{
-  "title_de": "Tiêu đề tiếng Đức",
-  "title_vi": "Tiêu đề tiếng Việt",
-  "paragraphs": [
-    {{"de": "Đoạn văn tiếng Đức 1", "vi": "Bản dịch tiếng Việt 1"}},
-    {{"de": "Đoạn văn tiếng Đức 2", "vi": "Bản dịch tiếng Việt 2"}}
-  ]
-}}"""
-        ai_story = _gemini_generate(prompt, api_key)
-        if ai_story and ai_story.get("paragraphs"):
-            return {
-                "title_de": ai_story.get("title_de", "Meine deutsche Geschichte"),
-                "title_vi": ai_story.get("title_vi", "Câu chuyện tiếng Đức của tôi"),
-                "topic": topic,
-                "level": level,
-                "word_ids": [w["id"] for w in chosen_ordered],
-                "target_words": target_words,
-                "paragraphs": ai_story["paragraphs"],
-                "source": "gemini",
-            }
 
-    # Coherent Plot-Driven Story Composer
-    plot = COHERENT_STORY_PLOTS.get(topic, COHERENT_STORY_PLOTS["alltag"])
-    lvl = level if level in ("A1", "A2", "B1") else "A2"
-    intro_de, intro_vi = plot["intro"][lvl]
-    outro_de, outro_vi = plot["outro"][lvl]
+        for cand in pool[:4]:
+            if cand["source_key"] == "tagesschau":
+                paras = _hydrate_tagesschau_article(cand, max_paras=max_paras)
+            else:
+                paras = cand.get("raw_blocks") or []
+            if paras:
+                chosen_article = cand
+                chosen_paras = paras
+                break
+        if chosen_article:
+            break
 
-    paragraphs: List[Dict[str, str]] = [{"de": intro_de, "vi": intro_vi}]
-    used_variations: Dict[str, int] = {}
-    for w in chosen_ordered:
-        paragraphs.append(_render_story_beat(w, topic, used_variations))
-    paragraphs.append({"de": outro_de, "vi": outro_vi})
+    if not chosen_article or not chosen_paras:
+        raise ValueError("Không thể tải bài báo từ Tagesschau, DW hoặc ZDF lúc này. Vui lòng thử lại sau.")
+
+    full_de = f"{chosen_article['title_de']} " + " ".join(chosen_paras)
+    target_words = _match_saved_words_in_text(full_de, saved_words)
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
+        title_fut = ex.submit(_fetch_mymemory, chosen_article["title_de"], "vi", "de")
+        para_futs = [ex.submit(_fetch_mymemory, p, "vi", "de") for p in chosen_paras]
+        title_vi = title_fut.result(timeout=6.0) or chosen_article["title_de"]
+        para_pairs = [
+            {"de": p_de, "vi": (pf.result(timeout=6.0) or "")}
+            for p_de, pf in zip(chosen_paras, para_futs)
+        ]
 
     return {
-        "title_de": plot["title_de"],
-        "title_vi": plot["title_vi"],
+        "title_de": chosen_article["title_de"],
+        "title_vi": title_vi,
         "topic": topic,
-        "level": level,
-        "word_ids": [w["id"] for w in chosen_ordered],
+        "level": chosen_article["source_name"],
+        "source_name": chosen_article["source_name"],
+        "source_url": chosen_article["source_url"],
+        "word_ids": [tw["id"] for tw in target_words if tw.get("id")],
         "target_words": target_words,
-        "paragraphs": paragraphs,
-        "source": "composer",
+        "paragraphs": para_pairs,
+        "source": "press",
     }

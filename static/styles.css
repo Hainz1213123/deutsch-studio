@@ -1820,6 +1820,24 @@ textarea:focus {
   margin: 4px 0;
 }
 
+.story-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.story-source-link {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--primary);
+  text-decoration: none;
+}
+
+.story-source-link:hover {
+  text-decoration: underline;
+}
+
 .story-audio-actions {
   display: flex;
   gap: 8px;

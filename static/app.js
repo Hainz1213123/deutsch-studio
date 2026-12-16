@@ -1347,6 +1347,7 @@ async function toggleRecording() {
 
 function renderStoryManualChecks() {
   const box = document.getElementById("storyManualCheckboxes");
+  if (!box) return;
   box.innerHTML = state.words
     .map(
       (w) => `
@@ -1372,28 +1373,15 @@ async function loadStories() {
 }
 
 async function handleGenerateStory() {
-  const mode = document.querySelector('input[name="storySelectionMode"]:checked')?.value || "auto";
-  let wordIds = null;
-  if (mode === "manual") {
-    wordIds = Array.from(document.querySelectorAll("#storyManualCheckboxes input:checked")).map((el) =>
-      Number(el.value)
-    );
-    if (!wordIds.length) {
-      showToast("Hãy tick chọn ít nhất 1 từ vựng hoặc chọn chế độ Tự động.");
-      return;
-    }
-  }
-
   const payload = {
-    word_ids: wordIds,
-    word_count: Number(document.getElementById("storyWordCountRange").value || 5),
-    topic: document.getElementById("storyTopicSelect").value,
-    level: document.getElementById("storyLevelSelect").value,
+    source: document.getElementById("storySourceSelect")?.value || "all",
+    topic: document.getElementById("storyTopicSelect")?.value || "all",
+    length: document.getElementById("storyLevelSelect")?.value || "short",
   };
 
   const btn = document.getElementById("generateStoryBtn");
   btn.disabled = true;
-  btn.textContent = "Đang ghép đoạn văn...";
+  btn.textContent = "Đang tải bài báo Đức...";
   try {
     const data = await api("/api/stories/generate", {
       method: "POST",
@@ -1401,13 +1389,13 @@ async function handleGenerateStory() {
     });
     renderActiveStory(data.story);
     await loadStories();
-    showToast("Đã tạo đoạn văn tổng hợp mới!");
+    showToast(`Đã tải bài báo từ ${data.story.source_name || data.story.level || "báo Đức"}!`);
     triggerAutoSync();
   } catch (err) {
     showToast(err.message);
   } finally {
     btn.disabled = false;
-    btn.textContent = "Tạo đoạn văn tổng hợp";
+    btn.textContent = "Tải bài báo mới";
   }
 }
 
@@ -1415,11 +1403,13 @@ function highlightTargetWordsHtml(text, targetWords) {
   let html = escapeHtml(text);
   const sorted = [...(targetWords || [])].sort((a, b) => b.word.length - a.word.length);
   sorted.forEach((tw) => {
-    const escapedWord = tw.word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const regex = new RegExp(`(${escapedWord}\\w*)`, "gi");
+    const clean = String(tw.word || "").trim();
+    if (!clean || clean.includes(" ") || clean.length < 3) return;
+    const escapedWord = clean.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const regex = new RegExp(`(?<![A-Za-zÄÖÜäöüß])(${escapedWord}[a-zäöüß]{0,3})(?![A-Za-zÄÖÜäöüß])`, "gi");
     html = html.replace(
       regex,
-      `<span class="story-highlight" data-tw-word="${escapeHtml(tw.word)}">$1</span>`
+      `<span class="story-highlight" data-tw-word="${escapeHtml(clean)}">$1</span>`
     );
   });
   return html;
@@ -1433,22 +1423,57 @@ function renderActiveStory(story) {
   document.getElementById("storyWordInspector").classList.add("hidden");
 
   const topicNames = {
+    all: "Tổng hợp",
+    inland: "Nước Đức & Đời sống",
+    wissen: "Khoa học & Công nghệ",
+    kultur: "Văn hóa & Xã hội",
+    wirtschaft: "Kinh tế & Việc làm",
+    ausland: "Thế giới",
     alltag: "Đời sống hằng ngày",
     reise: "Du lịch",
     dialog: "Hội thoại",
     lustig: "Truyện vui",
   };
-  document.getElementById("storyMetaLine").textContent = `${story.level || "A2"} · ${topicNames[story.topic] || story.topic}`;
+  const sourceTitle = story.source_name || story.level || "Báo tiếng Đức";
+  document.getElementById("storyMetaLine").textContent = `${sourceTitle} · ${topicNames[story.topic] || story.topic}`;
+
+  const srcLink = document.getElementById("storySourceLink");
+  if (srcLink) {
+    if (story.source_url) {
+      srcLink.href = story.source_url;
+      srcLink.classList.remove("hidden");
+    } else {
+      srcLink.classList.add("hidden");
+    }
+  }
+
   document.getElementById("storyTitleDe").textContent = story.title_de;
   document.getElementById("storyTitleVi").textContent = story.title_vi;
 
+  // Match dynamically against both story.target_words and user's live saved state.words
+  const mergedTargetMap = new Map();
+  for (const tw of [...(story.target_words || []), ...(state.words || [])]) {
+    if (!tw?.word) continue;
+    const wk = String(tw.word).trim().toLowerCase();
+    if (!mergedTargetMap.has(wk)) mergedTargetMap.set(wk, tw);
+  }
+  const fullDeLower = `${story.title_de} ${(story.paragraphs || []).map((p) => p.de).join(" ")}`.toLowerCase();
+  const matchedInArticle = Array.from(mergedTargetMap.values()).filter((tw) => {
+    const w = String(tw.word || "").trim();
+    return w.length >= 3 && !w.includes(" ") && fullDeLower.includes(w.toLowerCase());
+  });
+
   const chips = document.getElementById("storyUsedWordsChips");
-  chips.innerHTML = (story.target_words || [])
-    .map(
-      (tw, idx) =>
-        `${idx > 0 ? '<span class="dot-sep" aria-hidden="true">·</span>' : ""}<button type="button" class="text-suggestion-btn" data-chip-word="${escapeHtml(tw.word)}">${escapeHtml(tw.article ? `${tw.article} ${tw.word}` : tw.word)}</button>`
-    )
-    .join("");
+  if (matchedInArticle.length) {
+    chips.innerHTML = matchedInArticle
+      .map(
+        (tw, idx) =>
+          `${idx > 0 ? '<span class="dot-sep" aria-hidden="true">·</span>' : ""}<button type="button" class="text-suggestion-btn" data-chip-word="${escapeHtml(tw.word)}">${escapeHtml(tw.article ? `${tw.article} ${tw.word}` : tw.word)}</button>`
+      )
+      .join("");
+  } else {
+    chips.innerHTML = `<span class="muted-text">Chưa trùng từ nào trong sổ hiện tại. Nhấp đúp một từ tiếng Đức bất kỳ trong bài để tra và lưu ngay!</span>`;
+  }
 
   chips.querySelectorAll("[data-chip-word]").forEach((btn) => {
     btn.addEventListener("click", () => showWordInspector(btn.dataset.chipWord));
@@ -1459,7 +1484,7 @@ function renderActiveStory(story) {
     .map(
       (p) => `
       <div class="story-para-block">
-        <div class="story-para-de">${highlightTargetWordsHtml(p.de, story.target_words)}</div>
+        <div class="story-para-de">${highlightTargetWordsHtml(p.de, matchedInArticle)}</div>
         <div class="story-para-vi ${state.showStoryTranslation ? "" : "hidden"}">${escapeHtml(p.vi)}</div>
       </div>`
     )
@@ -1829,18 +1854,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
-  // Story bindings
-  document.querySelectorAll('input[name="storySelectionMode"]').forEach((r) => {
-    r.addEventListener("change", () => {
-      const manual = r.value === "manual" && r.checked;
-      document.getElementById("storyAutoCountGroup").classList.toggle("hidden", manual);
-      document.getElementById("storyManualWordsGroup").classList.toggle("hidden", !manual);
-    });
-  });
-  document.getElementById("storyWordCountRange").addEventListener("input", (e) => {
-    document.getElementById("storyWordCountLabel").textContent = e.target.value;
-  });
+  // Story (Real German Press Reader) bindings
   document.getElementById("generateStoryBtn").addEventListener("click", handleGenerateStory);
+  document.getElementById("storyParagraphs").addEventListener("dblclick", () => {
+    const sel = String(window.getSelection?.()?.toString() || "")
+      .trim()
+      .replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "");
+    if (sel && sel.length >= 2 && !sel.includes(" ")) {
+      switchView("lookup");
+      performLookup(sel);
+    }
+  });
   document.getElementById("storySpeakBtn").addEventListener("click", () => speakActiveStory(0.95));
   document.getElementById("storySpeakSlowBtn").addEventListener("click", () => speakActiveStory(0.65));
   document.getElementById("storyStopSpeakBtn").addEventListener("click", () => {
