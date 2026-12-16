@@ -497,6 +497,14 @@
             <p class="muted-text">Đọc bài báo thật mới nhất từ Tagesschau (ARD), DW và ZDFheute; tự động đánh dấu từ trong sổ và kèm dịch song ngữ.</p>
 
             <div class="form-group">
+              <label for="storyTargetWordSelect">Từ vựng muốn gặp trong bài:</label>
+              <select id="storyTargetWordSelect">
+                <option value="auto" selected>Tự động chọn từ trong sổ của bạn</option>
+                <option value="none">Tin mới nhất (không lọc theo từ)</option>
+              </select>
+            </div>
+
+            <div class="form-group">
               <label for="storySourceSelect">Nguồn báo chí:</label>
               <select id="storySourceSelect">
                 <option value="all" selected>Tất cả (Tagesschau · DW · ZDF)</option>

@@ -193,6 +193,7 @@ class DeutschHandler(BaseHTTPRequestHandler):
                 source = str(body.get("source", "all")).strip() or "all"
                 topic = str(body.get("topic", "all")).strip() or "all"
                 length = str(body.get("length") or body.get("level") or "short").strip()
+                target_word_id = body.get("target_word_id", "auto")
                 words = db.list_words()
                 existing_stories = db.list_stories()
                 seen_urls = {
@@ -205,6 +206,11 @@ class DeutschHandler(BaseHTTPRequestHandler):
                     for s in existing_stories
                     if s.get("title_de")
                 }
+                recent_word_ids = [
+                    wid
+                    for s in existing_stories[:3]
+                    for wid in (s.get("word_ids") or [])
+                ]
                 settings = db.get_settings(include_secret=True)
                 draft = services.generate_story(
                     words,
@@ -215,6 +221,8 @@ class DeutschHandler(BaseHTTPRequestHandler):
                     seen_urls=seen_urls,
                     seen_titles=seen_titles,
                     recent_sources=[str(s.get("source_name", "")) for s in existing_stories[:3]],
+                    target_word_id=target_word_id,
+                    recent_word_ids=recent_word_ids,
                 )
                 saved_story = db.save_story(draft)
                 saved_story["source"] = draft.get("source", "press")

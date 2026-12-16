@@ -178,7 +178,7 @@ function switchView(viewName) {
   } else if (viewName === "pronounce") {
     renderPronounceSidebar();
   } else if (viewName === "story") {
-    renderStoryManualChecks();
+    renderStoryWordSelect();
     loadStories();
   }
 }
@@ -197,7 +197,7 @@ async function refreshWordsAndStats() {
     document.getElementById("statAvgAccuracy").textContent = `${state.stats.avg_accuracy ?? 0}%`;
     renderVocabGrid();
     renderPronounceSidebar();
-    renderStoryManualChecks();
+    renderStoryWordSelect();
   } catch (err) {
     showToast(err.message);
   }
@@ -1345,18 +1345,30 @@ async function toggleRecording() {
 
 /* ==================== VIEW 5: SYNTHESIZED STORIES ==================== */
 
-function renderStoryManualChecks() {
-  const box = document.getElementById("storyManualCheckboxes");
-  if (!box) return;
-  box.innerHTML = state.words
-    .map(
-      (w) => `
-      <label class="manual-check-item">
-        <input type="checkbox" value="${w.id}" />
-        <span><strong>${escapeHtml(w.word)}</strong>: ${escapeHtml(w.meaning_vi)}</span>
-      </label>`
-    )
-    .join("");
+function renderStoryWordSelect() {
+  const sel = document.getElementById("storyTargetWordSelect");
+  if (!sel) return;
+  const prev = sel.value || "auto";
+  const singleWords = (state.words || []).filter((w) => {
+    const clean = String(w?.word || "").trim();
+    return clean && !clean.includes(" ") && clean.length >= 3;
+  });
+  let html = `
+    <option value="auto">Tự động chọn từ trong sổ của bạn</option>
+    <option value="none">Tin mới nhất (không lọc theo từ)</option>`;
+  if (singleWords.length) {
+    html += `<optgroup label="Chọn 1 từ cụ thể trong sổ">`;
+    html += singleWords
+      .map((w) => {
+        const label = w.article ? `${w.article} ${w.word}` : w.word;
+        return `<option value="${w.id}">${escapeHtml(label)}</option>`;
+      })
+      .join("");
+    html += `</optgroup>`;
+  }
+  sel.innerHTML = html;
+  const hasPrev = Array.from(sel.options).some((o) => o.value === prev);
+  sel.value = hasPrev ? prev : "auto";
 }
 
 async function loadStories() {
@@ -1374,6 +1386,7 @@ async function loadStories() {
 
 async function handleGenerateStory() {
   const payload = {
+    target_word_id: document.getElementById("storyTargetWordSelect")?.value || "auto",
     source: document.getElementById("storySourceSelect")?.value || "all",
     topic: document.getElementById("storyTopicSelect")?.value || "all",
     length: document.getElementById("storyLevelSelect")?.value || "short",
@@ -1399,20 +1412,68 @@ async function handleGenerateStory() {
   }
 }
 
-function highlightTargetWordsHtml(text, targetWords) {
-  let html = escapeHtml(text);
-  const sorted = [...(targetWords || [])].sort((a, b) => b.word.length - a.word.length);
-  sorted.forEach((tw) => {
-    const clean = String(tw.word || "").trim();
-    if (!clean || clean.includes(" ") || clean.length < 3) return;
-    const escapedWord = clean.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const regex = new RegExp(`(?<![A-Za-zÄÖÜäöüß])(${escapedWord}[a-zäöüß]{0,3})(?![A-Za-zÄÖÜäöüß])`, "gi");
-    html = html.replace(
-      regex,
-      `<span class="story-highlight" data-tw-word="${escapeHtml(clean)}">$1</span>`
+function buildUiGermanWordRegex(word, globalFlag = false) {
+  const clean = String(word || "").trim();
+  if (!clean || clean.includes(" ") || clean.length < 3) return null;
+  const low = clean.toLowerCase();
+  const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const variants = [esc(low)];
+  if (low.length >= 5) {
+    for (const [base, umlaut] of [
+      ["haus", "häus"],
+      ["baum", "bäum"],
+      ["mann", "männ"],
+      ["land", "länd"],
+      ["buch", "büch"],
+    ]) {
+      if (low.includes(base)) variants.push(esc(low.replaceAll(base, umlaut)));
+    }
+    if (low.length >= 6 && low.endsWith("en")) {
+      const stem = low.slice(0, -2);
+      if (stem.length >= 4) variants.push(`${esc(stem)}[a-zäöüß]{0,4}`);
+    }
+    const alt = Array.from(new Set(variants)).join("|");
+    return new RegExp(
+      `(?<![A-Za-zÄÖÜäöüß])(?:${alt})[a-zäöüß]*(?![A-Za-zÄÖÜäöüß])`,
+      globalFlag ? "gi" : "i"
     );
-  });
-  return html;
+  }
+  return new RegExp(
+    `(?<![A-Za-zÄÖÜäöüß])${esc(low)}[a-zäöüß]{0,3}(?![A-Za-zÄÖÜäöüß])`,
+    globalFlag ? "gi" : "i"
+  );
+}
+
+function highlightTargetWordsHtml(text, targetWords) {
+  const raw = String(text || "");
+  if (!raw) return "";
+  const sorted = [...(targetWords || [])].sort((a, b) => String(b.word || "").length - String(a.word || "").length);
+  const ranges = [];
+  for (const tw of sorted) {
+    const clean = String(tw?.word || "").trim();
+    const rx = buildUiGermanWordRegex(clean, true);
+    if (!rx) continue;
+    let m;
+    while ((m = rx.exec(raw)) !== null) {
+      const start = m.index;
+      const end = start + m[0].length;
+      if (!ranges.some((r) => !(end <= r.start || start >= r.end))) {
+        ranges.push({ start, end, word: clean });
+      }
+      if (m[0].length === 0) break;
+    }
+  }
+  if (!ranges.length) return escapeHtml(raw);
+  ranges.sort((a, b) => a.start - b.start);
+  let out = "";
+  let cursor = 0;
+  for (const r of ranges) {
+    if (r.start > cursor) out += escapeHtml(raw.slice(cursor, r.start));
+    out += `<span class="story-highlight" data-tw-word="${escapeHtml(r.word)}">${escapeHtml(raw.slice(r.start, r.end))}</span>`;
+    cursor = r.end;
+  }
+  if (cursor < raw.length) out += escapeHtml(raw.slice(cursor));
+  return out;
 }
 
 function renderActiveStory(story) {
@@ -1457,10 +1518,10 @@ function renderActiveStory(story) {
     const wk = String(tw.word).trim().toLowerCase();
     if (!mergedTargetMap.has(wk)) mergedTargetMap.set(wk, tw);
   }
-  const fullDeLower = `${story.title_de} ${(story.paragraphs || []).map((p) => p.de).join(" ")}`.toLowerCase();
+  const fullDeText = `${story.title_de} ${(story.paragraphs || []).map((p) => p.de).join(" ")}`;
   const matchedInArticle = Array.from(mergedTargetMap.values()).filter((tw) => {
-    const w = String(tw.word || "").trim();
-    return w.length >= 3 && !w.includes(" ") && fullDeLower.includes(w.toLowerCase());
+    const rx = buildUiGermanWordRegex(tw?.word || "", false);
+    return rx ? rx.test(fullDeText) : false;
   });
 
   const chips = document.getElementById("storyUsedWordsChips");

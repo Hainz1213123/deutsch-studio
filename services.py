@@ -3071,17 +3071,48 @@ def _fetch_zdf_candidates(max_paras: int) -> List[Dict[str, Any]]:
     return out
 
 
+def _build_german_word_regex(word: str) -> Optional[re.Pattern]:
+    """Build case-insensitive regex matching a German word and its common inflections/compounds."""
+    clean = str(word or "").strip()
+    if not clean or " " in clean or len(clean) < 3:
+        return None
+    low = clean.lower()
+    variants = [re.escape(low)]
+    if len(low) >= 5:
+        for base, umlaut in (
+            ("haus", "häus"),
+            ("baum", "bäum"),
+            ("mann", "männ"),
+            ("land", "länd"),
+            ("buch", "büch"),
+        ):
+            if base in low:
+                variants.append(re.escape(low.replace(base, umlaut)))
+        if len(low) >= 6 and low.endswith("en"):
+            stem = low[:-2]
+            if len(stem) >= 4:
+                variants.append(re.escape(stem) + r"[a-zäöüß]{0,4}")
+        alt = "|".join(dict.fromkeys(variants))
+        pattern = rf"(?<![A-Za-zÄÖÜäöüß])(?:{alt})[a-zäöüß]*(?![A-Za-zÄÖÜäöüß])"
+    else:
+        pattern = rf"(?<![A-Za-zÄÖÜäöüß]){re.escape(low)}[a-zäöüß]{{0,3}}(?![A-Za-zÄÖÜäöüß])"
+    return re.compile(pattern, re.IGNORECASE)
+
+
 def _match_saved_words_in_text(text: str, saved_words: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Find saved vocabulary words appearing naturally in an authentic German article."""
     matched: List[Dict[str, Any]] = []
-    low_text = text.lower()
+    seen_ids: Set[str] = set()
     for w in saved_words:
         w_str = str(w.get("word", "")).strip()
-        if not w_str or " " in w_str or len(w_str) < 3:
+        rx = _build_german_word_regex(w_str)
+        if not rx:
             continue
-        if w_str.lower() not in low_text:
-            continue
-        if re.search(r"(?<![A-Za-zÄÖÜäöüß])" + re.escape(w_str) + r"(?:[a-zäöüß]{0,3})?(?![A-Za-zÄÖÜäöüß])", text, re.IGNORECASE):
+        if rx.search(text):
+            key = w_str.lower()
+            if key in seen_ids:
+                continue
+            seen_ids.add(key)
             matched.append(
                 {
                     "id": w["id"],
@@ -3095,6 +3126,167 @@ def _match_saved_words_in_text(text: str, saved_words: List[Dict[str, Any]]) -> 
     return matched
 
 
+def _select_paragraphs_around_matches(
+    paras: List[str],
+    saved_words: List[Dict[str, Any]],
+    max_paras: int,
+    focus_word: Optional[str] = None,
+) -> List[str]:
+    """Guarantee returned paragraph slice contains the focus/matched saved word when available."""
+    if not paras or len(paras) <= max_paras:
+        return paras
+
+    focus_rx = _build_german_word_regex(focus_word) if focus_word else None
+    all_rx = [rx for rx in (_build_german_word_regex(w.get("word", "")) for w in saved_words) if rx]
+
+    hit_indices: List[int] = []
+    if focus_rx:
+        hit_indices = [idx for idx, p in enumerate(paras) if focus_rx.search(p)]
+    if not hit_indices and all_rx:
+        hit_indices = [idx for idx, p in enumerate(paras) if any(rx.search(p) for rx in all_rx)]
+
+    if not hit_indices:
+        return paras[:max_paras]
+
+    first_hit = hit_indices[0]
+    if first_hit < max_paras:
+        return paras[:max_paras]
+
+    # Keep article lead paragraph (index 0) plus a contiguous window centered on first_hit
+    if max_paras <= 2:
+        return [paras[0], paras[first_hit]][:max_paras]
+
+    tail_slots = max_paras - 1
+    start = max(1, first_hit - tail_slots // 2)
+    end = min(len(paras), start + tail_slots)
+    start = max(1, end - tail_slots)
+    return [paras[0]] + paras[start:end]
+
+
+def _fetch_tagesschau_search_candidates(keyword: str) -> List[Dict[str, Any]]:
+    q = urllib.parse.quote(str(keyword or "").strip())
+    if not q:
+        return []
+    url = f"https://www.tagesschau.de/api2u/search/?searchText={q}&pageSize=12"
+    data = _http_get_json(url, timeout=5.0)
+    if not isinstance(data, dict):
+        return []
+    out: List[Dict[str, Any]] = []
+    for it in data.get("searchResults", []):
+        if not isinstance(it, dict):
+            continue
+        if it.get("type") != "story" or not it.get("details"):
+            continue
+        title = _strip_html_text(it.get("title", ""))
+        details_url = str(it.get("details", "")).strip()
+        share_url = str(it.get("shareURL") or it.get("detailsweb") or "").strip()
+        teaser = _strip_html_text(it.get("firstSentence", ""))
+        if not title or not details_url:
+            continue
+        out.append(
+            {
+                "source_key": "tagesschau",
+                "source_name": "Tagesschau (ARD)",
+                "title_de": title,
+                "source_url": share_url or details_url,
+                "details_url": details_url,
+                "preview": teaser,
+                "raw_blocks": [teaser] if teaser else [],
+            }
+        )
+    return out
+
+
+def _fetch_wikinews_candidates(keyword: str, max_paras: int = 20) -> List[Dict[str, Any]]:
+    clean_kw = str(keyword or "").strip()
+    if not clean_kw:
+        return []
+    search_url = (
+        "https://de.wikinews.org/w/api.php?action=query&list=search"
+        f"&srsearch={urllib.parse.quote(clean_kw)}&srlimit=5&format=json"
+    )
+    s_data = _http_get_json(search_url, timeout=5.0)
+    hits = s_data.get("query", {}).get("search", []) if isinstance(s_data, dict) else []
+    if not hits:
+        return []
+
+    out: List[Dict[str, Any]] = []
+    for hit in hits[:3]:
+        title = str(hit.get("title", "")).strip()
+        if not title:
+            continue
+        ext_url = (
+            "https://de.wikinews.org/w/api.php?action=query"
+            f"&titles={urllib.parse.quote(title)}&prop=extracts|info&inprop=url&explaintext=1&format=json"
+        )
+        e_data = _http_get_json(ext_url, timeout=5.0)
+        pages = e_data.get("query", {}).get("pages", {}) if isinstance(e_data, dict) else {}
+        for _, page in pages.items():
+            extract = str(page.get("extract", "")).strip()
+            fullurl = str(page.get("fullurl", "")).strip()
+            if not extract or not fullurl:
+                continue
+            lines = extract.splitlines()
+            body_blocks: List[str] = []
+            for line in lines:
+                s = line.strip()
+                if s.startswith("=="):
+                    low_s = s.lower()
+                    if any(stop in low_s for stop in ("quellen", "weblinks", "einzelnachweise", "siehe auch")):
+                        break
+                    continue
+                if len(s) >= 50:
+                    body_blocks.append(s)
+            paras = _chunk_press_paragraphs(body_blocks, max_paras=max_paras)
+            if paras:
+                out.append(
+                    {
+                        "source_key": "wikinews",
+                        "source_name": "Wikinews Deutsch",
+                        "title_de": _strip_html_text(title),
+                        "source_url": fullurl,
+                        "details_url": "",
+                        "preview": " ".join(paras),
+                        "raw_blocks": paras,
+                    }
+                )
+    return out
+
+
+def _pick_vocab_search_words(
+    saved_words: List[Dict[str, Any]],
+    target_word_id: Any = "auto",
+    recent_word_ids: Optional[List[int]] = None,
+) -> List[Dict[str, Any]]:
+    valid = [
+        w for w in (saved_words or [])
+        if str(w.get("word", "")).strip()
+        and " " not in str(w.get("word", "")).strip()
+        and len(str(w.get("word", "")).strip()) >= 3
+    ]
+    if not valid or str(target_word_id) == "none":
+        return []
+
+    if str(target_word_id) not in ("", "auto", "None"):
+        try:
+            tid = int(target_word_id)
+            exact = [w for w in valid if int(w.get("id", -1)) == tid]
+            if exact:
+                return exact
+        except (TypeError, ValueError):
+            pass
+
+    recent_set = {int(x) for x in (recent_word_ids or []) if x is not None}
+    scored: List[Tuple[Tuple[int, int, float], Dict[str, Any]]] = []
+    for w in valid:
+        wid = int(w.get("id", 0) or 0)
+        in_recent = 1 if wid in recent_set else 0
+        mastery = int(w.get("mastery", 0) or 0)
+        scored.append(((in_recent, mastery, random.random()), w))
+    scored.sort(key=lambda item: item[0])
+    return [item[1] for item in scored[:5]]
+
+
 def generate_story(
     saved_words: List[Dict[str, Any]],
     selected_word_ids: Optional[List[int]] = None,
@@ -3106,8 +3298,10 @@ def generate_story(
     seen_urls: Optional[Set[str]] = None,
     seen_titles: Optional[Set[str]] = None,
     recent_sources: Optional[List[str]] = None,
+    target_word_id: Any = "auto",
+    recent_word_ids: Optional[List[int]] = None,
 ) -> Dict[str, Any]:
-    """Fetch an authentic German news/magazine article from Tagesschau (ARD), DW, or ZDFheute."""
+    """Fetch an authentic German news/magazine article, prioritizing articles containing saved words."""
     length_mode = "full" if level in ("full", "B1") else "short"
     max_paras = 7 if length_mode == "full" else 4
     seen_u = seen_urls or set()
@@ -3127,45 +3321,142 @@ def generate_story(
         else:
             source_order = all_sources
 
+    search_words = _pick_vocab_search_words(
+        saved_words,
+        target_word_id=target_word_id,
+        recent_word_ids=recent_word_ids,
+    )
+    specific_mode = str(target_word_id) not in ("", "auto", "none", "None")
+
     chosen_article: Optional[Dict[str, Any]] = None
     chosen_paras: List[str] = []
 
-    for src in source_order:
-        if src == "tagesschau":
-            cands = _fetch_tagesschau_candidates(topic)
-        elif src == "dw":
-            cands = _fetch_dw_rss_candidates(topic, max_paras=max_paras)
+    def _hydrate_and_slice(cand: Dict[str, Any], focus_kw: Optional[str] = None) -> Optional[List[str]]:
+        if cand["source_key"] == "tagesschau":
+            raw_paras = _hydrate_tagesschau_article(cand, max_paras=20)
         else:
-            cands = _fetch_zdf_candidates(max_paras=max_paras)
-
-        fresh = [
-            c for c in cands
-            if c.get("source_url") not in seen_u and c.get("title_de", "").lower() not in seen_t
-        ]
-        pool = fresh or cands
-        if not pool:
-            continue
-
-        # Prefer articles that naturally contain at least one saved word
-        pool.sort(
-            key=lambda c: len(_match_saved_words_in_text(f"{c['title_de']} {c.get('preview', '')}", saved_words)),
-            reverse=True,
+            raw_paras = cand.get("raw_blocks") or []
+        if not raw_paras:
+            return None
+        sliced = _select_paragraphs_around_matches(
+            raw_paras,
+            saved_words,
+            max_paras=max_paras,
+            focus_word=focus_kw,
         )
+        full_cand_text = f"{cand['title_de']} " + " ".join(sliced)
+        if focus_kw:
+            rx = _build_german_word_regex(focus_kw)
+            if rx and not rx.search(full_cand_text):
+                return None
+        elif not _match_saved_words_in_text(full_cand_text, saved_words):
+            return None
+        return sliced
 
-        for cand in pool[:4]:
-            if cand["source_key"] == "tagesschau":
-                paras = _hydrate_tagesschau_article(cand, max_paras=max_paras)
+    # Phase 1: Vocab-targeted search across real German news sources
+    if search_words:
+        # 1a. If user explicitly picked DW or ZDF, scan that live feed first for any vocab hit
+        if source in ("dw", "zdf"):
+            cands = (
+                _fetch_dw_rss_candidates(topic, max_paras=max_paras)
+                if source == "dw"
+                else _fetch_zdf_candidates(max_paras=max_paras)
+            )
+            fresh = [
+                c for c in cands
+                if c.get("source_url") not in seen_u and c.get("title_de", "").lower() not in seen_t
+            ]
+            pool = fresh or cands
+            focus_kw = search_words[0]["word"] if specific_mode else None
+            pool.sort(
+                key=lambda c: len(
+                    _match_saved_words_in_text(
+                        f"{c['title_de']} {c.get('preview', '')}",
+                        [search_words[0]] if specific_mode else saved_words,
+                    )
+                ),
+                reverse=True,
+            )
+            for cand in pool[:4]:
+                sliced = _hydrate_and_slice(cand, focus_kw=focus_kw)
+                if sliced:
+                    chosen_article = cand
+                    chosen_paras = sliced
+                    break
+
+        # 1b. Search Tagesschau live search API for saved words
+        if not chosen_article:
+            for sw in search_words[:4]:
+                kw = str(sw.get("word", "")).strip()
+                cands = _fetch_tagesschau_search_candidates(kw)
+                fresh = [
+                    c for c in cands
+                    if c.get("source_url") not in seen_u and c.get("title_de", "").lower() not in seen_t
+                ]
+                for cand in (fresh or []):
+                    sliced = _hydrate_and_slice(cand, focus_kw=kw)
+                    if sliced:
+                        chosen_article = cand
+                        chosen_paras = sliced
+                        break
+                if chosen_article:
+                    break
+
+        # 1c. Search Wikinews DE archive (catches rarer nouns like Schmetterling, Regenschirm)
+        if not chosen_article:
+            for sw in search_words[:3]:
+                kw = str(sw.get("word", "")).strip()
+                cands = _fetch_wikinews_candidates(kw, max_paras=20)
+                fresh = [
+                    c for c in cands
+                    if c.get("source_url") not in seen_u and c.get("title_de", "").lower() not in seen_t
+                ]
+                for cand in (fresh or cands):
+                    sliced = _hydrate_and_slice(cand, focus_kw=kw)
+                    if sliced:
+                        chosen_article = cand
+                        chosen_paras = sliced
+                        break
+                if chosen_article:
+                    break
+
+    # Phase 2: General live press rotation (if "none" selected or no vocab hit found)
+    if not chosen_article:
+        for src in source_order:
+            if src == "tagesschau":
+                cands = _fetch_tagesschau_candidates(topic)
+            elif src == "dw":
+                cands = _fetch_dw_rss_candidates(topic, max_paras=max_paras)
             else:
-                paras = cand.get("raw_blocks") or []
-            if paras:
-                chosen_article = cand
-                chosen_paras = paras
+                cands = _fetch_zdf_candidates(max_paras=max_paras)
+
+            fresh = [
+                c for c in cands
+                if c.get("source_url") not in seen_u and c.get("title_de", "").lower() not in seen_t
+            ]
+            pool = fresh or cands
+            if not pool:
+                continue
+
+            pool.sort(
+                key=lambda c: len(_match_saved_words_in_text(f"{c['title_de']} {c.get('preview', '')}", saved_words)),
+                reverse=True,
+            )
+
+            for cand in pool[:4]:
+                if cand["source_key"] == "tagesschau":
+                    paras = _hydrate_tagesschau_article(cand, max_paras=max_paras)
+                else:
+                    paras = cand.get("raw_blocks") or []
+                if paras:
+                    chosen_article = cand
+                    chosen_paras = paras
+                    break
+            if chosen_article:
                 break
-        if chosen_article:
-            break
 
     if not chosen_article or not chosen_paras:
-        raise ValueError("Không thể tải bài báo từ Tagesschau, DW hoặc ZDF lúc này. Vui lòng thử lại sau.")
+        raise ValueError("Không thể tải bài báo từ Tagesschau, DW, ZDF hoặc Wikinews lúc này. Vui lòng thử lại sau.")
 
     full_de = f"{chosen_article['title_de']} " + " ".join(chosen_paras)
     target_words = _match_saved_words_in_text(full_de, saved_words)
