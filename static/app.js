@@ -548,6 +548,7 @@ async function saveCurrentLookupWord() {
     document.getElementById("saveWordBtn").textContent = "Đã lưu · Cập nhật sổ từ";
     showToast(`Đã lưu "${res.word.word}" vào sổ từ!`);
     await refreshWordsAndStats();
+    triggerAutoSync();
   } catch (err) {
     showToast(err.message);
   }
@@ -667,10 +668,13 @@ function renderVocabGrid() {
   grid.querySelectorAll("[data-vc-del]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const id = Number(btn.dataset.vcDel);
+      const delTarget = state.words.find((x) => x.id === id);
       try {
         await api(`/api/words/${id}`, { method: "DELETE" });
+        if (delTarget) window.DeutschSync?.recordDeletion(delTarget.word, delTarget.article);
         showToast("Đã xóa từ khỏi sổ.");
         await refreshWordsAndStats();
+        triggerAutoSync();
       } catch (err) {
         showToast(err.message);
       }
@@ -1160,6 +1164,7 @@ async function advanceQuiz() {
     document.getElementById("quizSummaryMessage").textContent =
       `Trình độ ${sum.level || state.quiz.level}: Độ chính xác ${sum.accuracy}%. Mức độ thành thạo của các từ đã được lưu lại.`;
     await refreshWordsAndStats();
+    triggerAutoSync();
   } catch (err) {
     showToast(err.message);
   }
@@ -1397,6 +1402,7 @@ async function handleGenerateStory() {
     renderActiveStory(data.story);
     await loadStories();
     showToast("Đã tạo đoạn văn tổng hợp mới!");
+    triggerAutoSync();
   } catch (err) {
     showToast(err.message);
   } finally {
@@ -1745,6 +1751,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       document.getElementById("editWordModal").classList.add("hidden");
       showToast("Đã cập nhật từ vựng!");
       await refreshWordsAndStats();
+      triggerAutoSync();
     } catch (err) {
       showToast(err.message);
     }
@@ -1884,8 +1891,25 @@ document.addEventListener("DOMContentLoaded", async () => {
       const res = await api("/api/seed", { method: "POST", body: "{}" });
       showToast(`Đã nạp thêm ${res.added} từ mẫu vào sổ từ!`);
       await refreshWordsAndStats();
+      triggerAutoSync();
     } catch (err) {
       showToast(err.message);
+    }
+  });
+
+  document.getElementById("syncNowBtn").addEventListener("click", () => runCloudSync(true));
+  document.getElementById("vocabSyncBtn").addEventListener("click", () => runCloudSync(true));
+  document.getElementById("disconnectSyncBtn").addEventListener("click", () => {
+    window.DeutschSync?.disconnect();
+    const inp = document.getElementById("gistTokenInput");
+    if (inp) inp.value = "";
+    renderSyncUI();
+    showToast("Đã ngắt đồng bộ GitHub Gist.");
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && window.DeutschSync?.shouldPullOnFocus()) {
+      runCloudSync(false);
     }
   });
 
@@ -1914,6 +1938,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       });
       showToast(`Đã nhập ${res.added} từ mới, cập nhật ${res.updated} từ.`);
       await refreshWordsAndStats();
+      triggerAutoSync();
     } catch (err) {
       showToast("File JSON không hợp lệ: " + err.message);
     }
@@ -1923,5 +1948,106 @@ document.addEventListener("DOMContentLoaded", async () => {
   // Initial load
   await detectBackendMode();
   await Promise.all([loadSettings(), refreshWordsAndStats()]);
+  renderSyncUI();
+  if (window.DeutschSync?.isConnected()) {
+    await runCloudSync(false);
+  }
   performLookup("Krankenhaus");
 });
+
+function formatSyncTime(iso) {
+  if (!iso) return "";
+  try {
+    return new Date(iso).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+  } catch (_) {
+    return "";
+  }
+}
+
+function renderSyncUI(overrideMsg = "", stateClass = "") {
+  if (!window.DeutschSync) return;
+  const st = window.DeutschSync.getStatus();
+  const statusEl = document.getElementById("gistSyncStatus");
+  const tokenEl = document.getElementById("gistTokenInput");
+  const disconnectBtn = document.getElementById("disconnectSyncBtn");
+  const syncNowBtn = document.getElementById("syncNowBtn");
+  const vocabSyncBtn = document.getElementById("vocabSyncBtn");
+
+  if (tokenEl && st.connected && !tokenEl.value.trim()) {
+    tokenEl.value = st.masked_token;
+  }
+  if (disconnectBtn) disconnectBtn.classList.toggle("hidden", !st.connected);
+  if (syncNowBtn) syncNowBtn.textContent = st.connected ? "Đồng bộ ngay" : "Kết nối & Đồng bộ ngay";
+
+  if (vocabSyncBtn) {
+    vocabSyncBtn.classList.toggle("hidden", !st.connected);
+    if (st.connected) {
+      const t = formatSyncTime(st.last_synced_at);
+      vocabSyncBtn.textContent = st.syncing
+        ? "Đang đồng bộ..."
+        : t
+        ? `Đồng bộ chung · ${st.username} (${t})`
+        : `Đồng bộ chung · ${st.username}`;
+    }
+  }
+
+  if (statusEl) {
+    statusEl.className = `sync-status-line ${stateClass || (st.connected ? "ok" : "muted-text")}`;
+    if (overrideMsg) {
+      statusEl.textContent = overrideMsg;
+    } else if (st.connected) {
+      const t = formatSyncTime(st.last_synced_at);
+      statusEl.textContent = `Đã kết nối tài khoản ${st.username}${t ? ` (đồng bộ lúc ${t})` : ""}. Mọi máy dùng chung token này sẽ tự hợp nhất sổ từ.`;
+    } else {
+      statusEl.textContent = "Chưa bật đồng bộ chung (đang lưu riêng trên thiết bị này).";
+    }
+  }
+}
+
+function triggerAutoSync() {
+  if (!window.DeutschSync?.isConnected()) return;
+  window.DeutschSync.scheduleAutoSync({
+    apiFn: api,
+    useStaticBackend: backendMode === "static",
+    onDone: async () => {
+      renderSyncUI();
+      await Promise.all([loadSettings(), refreshWordsAndStats()]);
+    },
+  });
+}
+
+async function runCloudSync(interactive = true) {
+  if (!window.DeutschSync) return;
+  const syncBtn = document.getElementById("syncNowBtn");
+  const vocabBtn = document.getElementById("vocabSyncBtn");
+  const tokenInput = document.getElementById("gistTokenInput");
+  if (syncBtn) {
+    syncBtn.disabled = true;
+    syncBtn.textContent = "Đang đồng bộ...";
+  }
+  if (vocabBtn) vocabBtn.disabled = true;
+
+  try {
+    const res = await window.DeutschSync.syncNow({
+      apiFn: api,
+      useStaticBackend: backendMode === "static",
+      interactive,
+      tokenOverride: tokenInput ? tokenInput.value : null,
+    });
+    if (res?.ok) {
+      await Promise.all([loadSettings(), refreshWordsAndStats()]);
+      renderSyncUI("", "ok");
+      if (interactive) {
+        showToast(`Đã đồng bộ chung ${res.words_count} từ qua GitHub Gist!`);
+      }
+    }
+  } catch (err) {
+    renderSyncUI(err.message, "err");
+    if (interactive) showToast(err.message);
+  } finally {
+    if (syncBtn) syncBtn.disabled = false;
+    if (vocabBtn) vocabBtn.disabled = false;
+    const st = window.DeutschSync.getStatus();
+    if (syncBtn) syncBtn.textContent = st.connected ? "Đồng bộ ngay" : "Kết nối & Đồng bộ ngay";
+  }
+}

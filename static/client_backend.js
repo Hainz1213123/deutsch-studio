@@ -2805,6 +2805,57 @@ Trả về ĐÚNG 1 JSON object hợp lệ:
           stats: getStats(),
         };
       }
+      if (cleanUrl === "/api/sync/apply" && method === "POST") {
+        const incomingWords = Array.isArray(body.words) ? body.words : [];
+        const usedIds = new Set();
+        let nextId = incomingWords.reduce((m, w) => Math.max(m, Number(w?.id || 0)), 0) + 1;
+        const normalizedWords = incomingWords
+          .filter((w) => w && w.word && w.meaning_vi)
+          .map((w) => {
+            let wid = Number(w.id || 0);
+            if (!wid || usedIds.has(wid)) {
+              wid = nextId;
+              nextId += 1;
+            }
+            usedIds.add(wid);
+            return { ...w, id: wid };
+          });
+        writeStorage(KEYS.words, normalizedWords);
+
+        if (Array.isArray(body.stories)) {
+          const usedStoryIds = new Set();
+          let nextSid = body.stories.reduce((m, s) => Math.max(m, Number(s?.id || 0)), 0) + 1;
+          const normStories = body.stories.slice(0, 50).map((s) => {
+            let sid = Number(s?.id || 0);
+            if (!sid || usedStoryIds.has(sid)) {
+              sid = nextSid;
+              nextSid += 1;
+            }
+            usedStoryIds.add(sid);
+            return { ...s, id: sid };
+          });
+          writeStorage(KEYS.stories, normStories);
+        }
+
+        const curSettings = readStorage(KEYS.settings, {
+          gemini_api_key: "",
+          tts_speed: 0.95,
+          tts_voice: "",
+          quiz_level: "B1-B2",
+          b2c1_unlocked: false,
+        });
+        if ("b2c1_unlocked" in body) {
+          curSettings.b2c1_unlocked = Boolean(curSettings.b2c1_unlocked || body.b2c1_unlocked);
+        }
+        if ("quiz_level" in body && ["B1-B2", "B2-C1"].includes(body.quiz_level)) {
+          curSettings.quiz_level = curSettings.b2c1_unlocked && body.quiz_level === "B2-C1"
+            ? "B2-C1"
+            : body.quiz_level;
+        }
+        writeStorage(KEYS.settings, curSettings);
+
+        return { words: readStorage(KEYS.words, []), stats: getStats() };
+      }
       if (cleanUrl === "/api/stories" && method === "GET") {
         return { stories: readStorage(KEYS.stories, []) };
       }

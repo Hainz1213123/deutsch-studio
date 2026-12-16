@@ -268,7 +268,10 @@
       <!-- ==================== VIEW 2: SỔ TỪ VỰNG ==================== -->
       <section class="view" id="view-vocab">
         <div class="vocab-header-block">
-          <h1>Sổ từ vựng cá nhân</h1>
+          <div class="vocab-title-col">
+            <h1>Sổ từ vựng cá nhân</h1>
+            <button type="button" class="vocab-sync-btn hidden" id="vocabSyncBtn">Đồng bộ chung</button>
+          </div>
           <div class="stats-strip">
             <div class="stat-item">
               <div class="stat-label">Tổng từ đã lưu</div>
@@ -616,6 +619,25 @@
 
           <hr class="divider" />
 
+          <div class="sync-section">
+            <h3>Đồng bộ sổ từ chung giữa các thiết bị (GitHub Gist)</h3>
+            <p class="muted-text sync-help-text">
+              Dán cùng một GitHub Token trên máy tính, iPad hoặc điện thoại để tự động dùng chung 1 sổ từ bí mật trên tài khoản GitHub của bạn.
+              <a href="https://github.com/settings/tokens/new?scopes=gist&description=DeutschStudio%20Sync" target="_blank" rel="noopener">Tạo nhanh Token (đã chọn sẵn quyền gist) →</a>
+            </p>
+            <div class="form-group" style="margin-top:10px;">
+              <label for="gistTokenInput">GitHub Personal Access Token (quyền gist):</label>
+              <input type="password" id="gistTokenInput" placeholder="Dán GitHub Token (ghp_... hoặc github_pat_...)" autocomplete="off" />
+            </div>
+            <div class="sync-status-line muted-text" id="gistSyncStatus">Chưa bật đồng bộ chung (đang lưu riêng trên thiết bị này).</div>
+            <div class="btn-row" style="margin-top:10px;">
+              <button type="button" class="btn btn-primary" id="syncNowBtn">Kết nối &amp; Đồng bộ ngay</button>
+              <button type="button" class="btn btn-secondary hidden" id="disconnectSyncBtn">Ngắt đồng bộ</button>
+            </div>
+          </div>
+
+          <hr class="divider" />
+
           <div class="backup-section">
             <h3>Quản lý từ vựng</h3>
             <div class="btn-row">
@@ -676,6 +698,7 @@
   </div>
 
   <script src="./client_backend.js"></script>
+  <script src="./sync.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

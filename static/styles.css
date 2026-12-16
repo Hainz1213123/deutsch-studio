@@ -1014,6 +1014,39 @@ textarea:focus {
   flex-wrap: wrap;
 }
 
+.vocab-title-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.vocab-sync-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 5px 10px;
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms var(--ease), border-color 140ms var(--ease);
+}
+
+.vocab-sync-btn:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--surface);
+}
+
+.vocab-sync-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
 .stats-strip {
   display: flex;
   align-items: center;
@@ -1944,8 +1977,46 @@ textarea:focus {
   margin: 18px 0;
 }
 
-.backup-section h3 {
-  margin-bottom: 10px;
+.backup-section h3,
+.sync-section h3 {
+  margin-bottom: 8px;
+}
+
+.sync-help-text {
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.sync-help-text a {
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: none;
+  margin-left: 4px;
+}
+
+.sync-help-text a:hover {
+  text-decoration: underline;
+}
+
+.sync-status-line {
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+}
+
+.sync-status-line.ok {
+  background: var(--das-soft);
+  border-color: var(--das);
+  color: #065F46;
+}
+
+.sync-status-line.err {
+  background: var(--die-soft);
+  border-color: var(--die);
+  color: #991B1B;
 }
 
 .toast {
@@ -2025,7 +2096,40 @@ textarea:focus {
     display: none;
   }
 
-  .stats-strip {
+  .vocab-title-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.vocab-sync-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 5px 10px;
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms var(--ease), border-color 140ms var(--ease);
+}
+
+.vocab-sync-btn:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--surface);
+}
+
+.vocab-sync-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.stats-strip {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
     gap: 12px;
